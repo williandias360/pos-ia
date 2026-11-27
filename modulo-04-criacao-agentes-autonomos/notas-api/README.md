@@ -1,50 +1,160 @@
 # notas-api
 
-Esqueleto de um projeto Node.js com TypeScript e módulos ES. A API e a interface de linha de comando ainda não foram implementadas.
+API de tarefas construída com Node.js, TypeScript e Zod. As mesmas operações estão disponíveis via **HTTP** e via **CLI interativa**, compartilhando as camadas de domínio, service e store.
 
-## Pré-requisitos
+## Funcionalidades
 
-- Node.js e npm. A configuração foi verificada com Node.js 24.20.0 e npm 12.0.2.
+- Criar tarefa com título.
+- Listar todas, abertas (`open`) ou concluídas (`done`).
+- Concluir tarefa.
+- Remover tarefa.
+- Tarefas independentes de notas.
+- Dados em memória: são descartados ao encerrar o processo.
 
-## Instalação
+## Tecnologias
 
-Na pasta do projeto, instale as dependências usando o arquivo de lock:
+- [Node.js](https://nodejs.org/) 24 — runtime
+- [TypeScript](https://www.typescriptlang.org/) — ESM strict
+- [tsx](https://github.com/esbuild-kit/tsx) — execução de TypeScript
+- [zod](https://zod.dev/) — validação na fronteira
+- `node:test` — testes
+- `node:http` e `node:readline/promises` — HTTP e CLI sem frameworks
 
-```sh
-npm ci
-```
-
-O diretório `src` está vazio e não é versionado pelo Git enquanto não contiver arquivos. Se necessário, crie-o antes de começar a implementar:
-
-```sh
-mkdir -p src
-```
-
-## Comandos
-
-Verifique os tipos da configuração atual:
-
-```sh
-npm run typecheck
-```
-
-Os comandos abaixo estão configurados, mas dependem de arquivos que ainda não existem:
-
-| Comando | Finalidade | Arquivos necessários |
-| --- | --- | --- |
-| `npm run dev` | Executar a aplicação com `tsx` | `src/index.ts` |
-| `npm run cli` | Executar a interface de linha de comando com `tsx` | `src/cli.ts` |
-| `npm test` | Executar testes com o test runner do Node.js | Arquivos `*.test.ts` em `src` |
-
-## Estrutura e tecnologias
+## Estrutura do projeto
 
 ```text
 notas-api/
-├── src/              # Código-fonte (ainda vazio)
-├── node-env.d.ts     # Declaração dos tipos do Node.js
-├── package.json      # Dependências e comandos npm
-├── package-lock.json # Versões fixadas das dependências
-└── tsconfig.json     # Configuração do TypeScript
+├── .githooks/pre-commit        # typecheck + testes antes do commit
+├── .opencode/commands/         # comandos /especificar, /planejar, /tarefas, /implementar
+├── AGENTS.md                   # instruções do projeto para o OpenCode
+├── opencode.json               # permissões e schema
+├── specs/                      # constitution + spec, plan e tasks da feature
+├── src/
+│   ├── app.ts                  # composição: store + service
+│   ├── cli.ts                  # REPL
+│   ├── index.ts                # entrada HTTP
+│   ├── cli/comandos.ts         # parser e dispatcher testável
+│   ├── domain/                 # tipos, schemas zod e erros
+│   ├── http/                   # rotas, servidor e tradução de erros
+│   ├── service/                # regras de negócio
+│   ├── store/                  # interface + store in-memory
+│   └── tests/                  # testes espelhando as camadas
+├── package.json
+└── tsconfig.json
 ```
 
-O projeto usa Zod para validação, TypeScript para tipagem e `tsx` para executar arquivos TypeScript. O arquivo `node-env.d.ts` é incluído na configuração para permitir o typecheck mesmo enquanto `src` não contém arquivos.
+## Como inicializar
+
+```bash
+npm install
+npm run typecheck
+```
+
+### API HTTP
+
+```bash
+npm run dev
+```
+
+Sobe em `http://127.0.0.1:3000`.
+
+### CLI
+
+```bash
+npm run cli
+```
+
+### Testes
+
+```bash
+npm test
+```
+
+## API HTTP
+
+Base: `http://127.0.0.1:3000`. Corpo e respostas em JSON. Erros usam `{ "erro": "mensagem" }`.
+
+| Método | Rota | Sucesso | Erros |
+| --- | --- | --- | --- |
+| `POST` | `/tarefas` | `201` + tarefa criada | `400` validação/JSON inválido; `413` corpo > 1 MB |
+| `GET` | `/tarefas?status=all\|open\|done` | `200` + `{ "tarefas": [...] }` | `400` filtro inválido |
+| `POST` | `/tarefas/:id/concluir` | `200` + tarefa concluída | `404` não encontrada |
+| `DELETE` | `/tarefas/:id` | `204` sem corpo | `404` não encontrada |
+
+Rota desconhecida → `404`; método não permitido em rota conhecida → `405`.
+
+Exemplos:
+
+```bash
+curl -s -X POST http://127.0.0.1:3000/tarefas \
+  -H 'Content-Type: application/json' \
+  -d '{"titulo":"Comprar leite"}'
+
+curl -s http://127.0.0.1:3000/tarefas
+curl -s 'http://127.0.0.1:3000/tarefas?status=open'
+curl -s -X POST http://127.0.0.1:3000/tarefas/<id>/concluir
+curl -s -X DELETE http://127.0.0.1:3000/tarefas/<id>
+```
+
+## CLI
+
+Comandos disponíveis na sessão interativa:
+
+| Comando | Descrição |
+| --- | --- |
+| `criar <título>` | Cria uma tarefa com status `open`. |
+| `listar [all\|open\|done]` | Lista tarefas; o padrão é `all`. |
+| `concluir <id>` | Muda o status para `done` (idempotente). |
+| `remover <id>` | Remove a tarefa. |
+| `ajuda` | Mostra os comandos. |
+| `sair` | Encerra a sessão. `Ctrl+D` também encerra. |
+
+Exemplo:
+
+```text
+$ npm run cli
+Gerenciador de tarefas. Digite "ajuda" para ver os comandos.
+> criar Comprar leite
+Tarefa criada: a1b2c3d4 [open] Comprar leite
+> listar
+[open] a1b2c3d4 Comprar leite
+> concluir a1b2c3d4
+Tarefa a1b2c3d4 concluída.
+> sair
+Até logo.
+```
+
+## Persistência
+
+O store é in-memory. Isso significa que:
+
+- encerrar o processo descarta todas as tarefas;
+- `npm run dev` e `npm run cli` são processos separados e **não compartilham dados** entre si.
+
+Persistência durável está fora do escopo desta feature.
+
+## Scripts
+
+| Script | Comando | Descrição |
+| --- | --- | --- |
+| `dev` | `tsx src/index.ts` | Inicia a API em `127.0.0.1:3000`. |
+| `cli` | `tsx src/cli.ts` | Abre a CLI interativa. |
+| `test` | `node --import tsx --test "src/**/*.test.ts"` | Executa os testes. |
+| `typecheck` | `tsc --noEmit` | Valida os tipos sem gerar saída. |
+
+## Hook de pre-commit
+
+O hook roda `npm run typecheck` e `npm test` antes de cada commit. Na raiz do repositório `pos-ia`, habilite com:
+
+```bash
+git config core.hooksPath modulo-04-criacao-agentes-autonomos/notas-api/.githooks
+```
+
+## Pré-requisitos
+
+- Node.js 24+
+- npm
+
+## Licença
+
+Projeto para estudos — sem licença definida.

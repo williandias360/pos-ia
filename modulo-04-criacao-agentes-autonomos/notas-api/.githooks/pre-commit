@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+# Git executa hooks a partir da raiz do repositório; entra no projeto notas-api.
+cd "$(dirname "$0")/.."
+
+echo "pre-commit: typecheck..." && npm run typecheck
+echo "pre-commit: testes..." && npm run test
