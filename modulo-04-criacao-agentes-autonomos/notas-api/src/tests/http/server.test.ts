@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it, type TestContext } from 'node:test';
+import { criarServicoTarefas } from '../../app.js';
 import { criarServidor } from '../../http/server.js';
 import { TarefaService } from '../../service/tarefa-service.js';
 import { InMemoryTarefaStore } from '../../store/in-memory-tarefa-store.js';
@@ -336,6 +346,86 @@ describe('HTTP /tarefas', () => {
 
         assert.equal(resposta.status, 500);
         assert.deepEqual(await resposta.json(), { erro: 'erro interno' });
+      } finally {
+        console.error = consoleErrorOriginal;
+      }
+    });
+  });
+
+  describe('persistência em arquivo', () => {
+    function prepararArquivo(t: TestContext): string {
+      const dir = mkdtempSync(join(tmpdir(), 'notas-api-http-'));
+      const caminho = join(dir, 'data', 'tarefas.json');
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      return caminho;
+    }
+
+    it('cria via HTTP e um novo servidor com o mesmo caminho enxerga a tarefa', async (t) => {
+      const caminho = prepararArquivo(t);
+      const primeiro = await preparar(
+        t,
+        criarServicoTarefas({ caminhoArquivo: caminho }),
+      );
+      const tarefa = await criarTarefa(primeiro.url, 'Comprar leite');
+
+      const segundo = await preparar(
+        t,
+        criarServicoTarefas({ caminhoArquivo: caminho }),
+      );
+      const resposta = await fetch(`${segundo.url}/tarefas`);
+
+      assert.equal(resposta.status, 200);
+      const corpo = (await resposta.json()) as ListaResposta;
+      assert.deepEqual(corpo.tarefas, [tarefa]);
+    });
+
+    it('responde 500 genérico para arquivo inválido e preserva o conteúdo', async (t) => {
+      const caminho = prepararArquivo(t);
+      mkdirSync(join(caminho, '..'), { recursive: true });
+      writeFileSync(caminho, '{', 'utf8');
+      const { url } = await preparar(
+        t,
+        criarServicoTarefas({ caminhoArquivo: caminho }),
+      );
+      const consoleErrorOriginal = console.error;
+      console.error = () => {};
+
+      try {
+        const get = await fetch(`${url}/tarefas`);
+        assert.equal(get.status, 500);
+        assert.deepEqual(await get.json(), {
+          erro: 'falha ao acessar o armazenamento de tarefas',
+        });
+
+        const post = await postarJson(url, '/tarefas', { titulo: 'Nova' });
+        assert.equal(post.status, 500);
+        assert.deepEqual(await post.json(), {
+          erro: 'falha ao acessar o armazenamento de tarefas',
+        });
+
+        assert.equal(readFileSync(caminho, 'utf8'), '{');
+      } finally {
+        console.error = consoleErrorOriginal;
+      }
+    });
+
+    it('responde 500 para erro de IO sem vazar o caminho', async (t) => {
+      const caminho = prepararArquivo(t);
+      mkdirSync(caminho, { recursive: true });
+      const { url } = await preparar(
+        t,
+        criarServicoTarefas({ caminhoArquivo: caminho }),
+      );
+      const consoleErrorOriginal = console.error;
+      console.error = () => {};
+
+      try {
+        const resposta = await fetch(`${url}/tarefas`);
+
+        assert.equal(resposta.status, 500);
+        const corpo = (await resposta.json()) as ErroResposta;
+        assert.equal(corpo.erro, 'falha ao acessar o armazenamento de tarefas');
+        assert.equal(corpo.erro.includes(caminho), false);
       } finally {
         console.error = consoleErrorOriginal;
       }

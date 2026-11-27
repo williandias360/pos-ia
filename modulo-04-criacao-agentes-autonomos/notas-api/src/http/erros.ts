@@ -1,6 +1,9 @@
 import type { ServerResponse } from 'node:http';
 import { ZodError } from 'zod';
-import { TarefaNaoEncontradaError } from '../domain/erros.js';
+import {
+  ErroArquivoTarefasError,
+  TarefaNaoEncontradaError,
+} from '../domain/erros.js';
 
 export class ErroRequisicao extends Error {
   constructor(
@@ -31,6 +34,12 @@ export function responderErro(res: ServerResponse, erro: unknown): void {
 
   if (erro instanceof TarefaNaoEncontradaError) {
     enviarJson(res, 404, { erro: erro.message });
+    return;
+  }
+
+  if (erro instanceof ErroArquivoTarefasError) {
+    console.error(erro);
+    enviarJson(res, 500, { erro: 'falha ao acessar o armazenamento de tarefas' });
     return;
   }
 
