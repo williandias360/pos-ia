@@ -1,3 +1,7 @@
+import {
+  IdTarefaDuplicadoError,
+  TarefaNaoEncontradaError,
+} from '../domain/erros.js';
 import type { Tarefa } from '../domain/tarefa.js';
 import type { TarefaStore } from './tarefa-store.js';
 
@@ -5,6 +9,10 @@ export class InMemoryTarefaStore implements TarefaStore {
   private readonly tarefas = new Map<string, Tarefa>();
 
   criar(tarefa: Tarefa): void {
+    if (this.tarefas.has(tarefa.id)) {
+      throw new IdTarefaDuplicadoError(tarefa.id);
+    }
+
     this.tarefas.set(tarefa.id, { ...tarefa });
   }
 
@@ -18,6 +26,10 @@ export class InMemoryTarefaStore implements TarefaStore {
   }
 
   salvar(tarefa: Tarefa): void {
+    if (!this.tarefas.has(tarefa.id)) {
+      throw new TarefaNaoEncontradaError(tarefa.id);
+    }
+
     this.tarefas.set(tarefa.id, { ...tarefa });
   }
 

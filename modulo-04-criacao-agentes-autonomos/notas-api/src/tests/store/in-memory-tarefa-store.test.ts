@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import {
+  IdTarefaDuplicadoError,
+  TarefaNaoEncontradaError,
+} from '../../domain/erros.js';
 import type { StatusTarefa, Tarefa } from '../../domain/tarefa.js';
 import { InMemoryTarefaStore } from '../../store/in-memory-tarefa-store.js';
 
@@ -23,6 +27,19 @@ describe('InMemoryTarefaStore', () => {
       store.listar().map((tarefa) => tarefa.id),
       ['a', 'b', 'c'],
     );
+  });
+
+  it('lança IdTarefaDuplicadoError ao criar com id existente sem alterar a lista', () => {
+    const store = new InMemoryTarefaStore();
+    store.criar(criarTarefa('a', 'Original'));
+
+    assert.throws(
+      () => store.criar(criarTarefa('a', 'Substituta')),
+      IdTarefaDuplicadoError,
+    );
+    assert.deepEqual(store.listar(), [
+      { id: 'a', titulo: 'Original', status: 'open' },
+    ]);
   });
 
   it('busca uma tarefa existente pelo id', () => {
@@ -50,6 +67,19 @@ describe('InMemoryTarefaStore', () => {
 
     assert.equal(store.buscarPorId('a')?.status, 'done');
     assert.equal(store.listar().length, 1);
+  });
+
+  it('lança TarefaNaoEncontradaError ao salvar id inexistente sem alterar a lista', () => {
+    const store = new InMemoryTarefaStore();
+    store.criar(criarTarefa('a', 'Original'));
+
+    assert.throws(
+      () => store.salvar(criarTarefa('b', 'Fantasma', 'done')),
+      TarefaNaoEncontradaError,
+    );
+    assert.deepEqual(store.listar(), [
+      { id: 'a', titulo: 'Original', status: 'open' },
+    ]);
   });
 
   it('remove uma tarefa existente', () => {
