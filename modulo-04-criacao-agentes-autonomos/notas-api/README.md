@@ -9,7 +9,7 @@ API de tarefas construída com Node.js, TypeScript e Zod. As mesmas operações 
 - Concluir tarefa.
 - Remover tarefa.
 - Tarefas independentes de notas.
-- Dados em memória: são descartados ao encerrar o processo.
+- Dados persistidos em `data/tarefas.json` e compartilhados entre API e CLI.
 
 ## Tecnologias
 
@@ -37,8 +37,9 @@ notas-api/
 │   ├── domain/                 # tipos, schemas zod e erros
 │   ├── http/                   # rotas, servidor e tradução de erros
 │   ├── service/                # regras de negócio
-│   ├── store/                  # interface + store in-memory
+│   ├── store/                  # interface, store in-memory e store JSON
 │   └── tests/                  # testes espelhando as camadas
+├── data/                       # tarefas persistidas (ignorado pelo Git)
 ├── package.json
 └── tsconfig.json
 ```
@@ -76,10 +77,10 @@ Base: `http://127.0.0.1:3000`. Corpo e respostas em JSON. Erros usam `{ "erro": 
 
 | Método | Rota | Sucesso | Erros |
 | --- | --- | --- | --- |
-| `POST` | `/tarefas` | `201` + tarefa criada | `400` validação/JSON inválido; `413` corpo > 1 MB |
-| `GET` | `/tarefas?status=all\|open\|done` | `200` + `{ "tarefas": [...] }` | `400` filtro inválido |
-| `POST` | `/tarefas/:id/concluir` | `200` + tarefa concluída | `404` não encontrada |
-| `DELETE` | `/tarefas/:id` | `204` sem corpo | `404` não encontrada |
+| `POST` | `/tarefas` | `201` + tarefa criada | `400` validação/JSON inválido; `413` corpo > 1 MB; `500` falha de armazenamento |
+| `GET` | `/tarefas?status=all\|open\|done` | `200` + `{ "tarefas": [...] }` | `400` filtro inválido; `500` falha de armazenamento |
+| `POST` | `/tarefas/:id/concluir` | `200` + tarefa concluída | `404` não encontrada; `500` falha de armazenamento |
+| `DELETE` | `/tarefas/:id` | `204` sem corpo | `404` não encontrada; `500` falha de armazenamento |
 
 Rota desconhecida → `404`; método não permitido em rota conhecida → `405`.
 
@@ -126,12 +127,29 @@ Até logo.
 
 ## Persistência
 
-O store é in-memory. Isso significa que:
+As tarefas são gravadas em `data/tarefas.json`, na raiz do projeto, independentemente do diretório de trabalho.
 
-- encerrar o processo descarta todas as tarefas;
-- `npm run dev` e `npm run cli` são processos separados e **não compartilham dados** entre si.
+- API e CLI usam o mesmo arquivo: uma tarefa criada em uma aparece na outra.
+- Os dados sobrevivem ao encerramento e à reinicialização dos processos.
+- O arquivo é criado na primeira gravação; antes disso, o estado é vazio.
+- Cada operação relê o estado atual do arquivo, então alterações externas aparecem no comando seguinte.
+- As escritas usam arquivo temporário + `rename` atômico e um lock (`data/tarefas.json.lock`) para serializar alterações entre processos. Leituras não usam lock.
+- Arquivo vazio, JSON inválido ou formato inesperado geram erro legível; o conteúdo é preservado e não é sobrescrito.
+- A API responde `500` com mensagem genérica em falha de armazenamento; a CLI mostra o erro e mantém a sessão ativa.
+- Os dados são locais e ignorados pelo Git (`.gitignore` com `data/`).
+- Não há limite explícito de tamanho nem backup automático nesta versão.
 
-Persistência durável está fora do escopo desta feature.
+O formato é uma lista JSON de tarefas:
+
+```json
+[
+  {
+    "id": "a1b2c3d4",
+    "titulo": "Comprar leite",
+    "status": "open"
+  }
+]
+```
 
 ## Scripts
 
