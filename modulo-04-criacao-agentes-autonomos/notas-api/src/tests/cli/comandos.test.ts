@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, type TestContext } from 'node:test';
 import { executarLinha } from '../../cli/comandos.js';
 import { TarefaService } from '../../service/tarefa-service.js';
 import { InMemoryTarefaStore } from '../../store/in-memory-tarefa-store.js';
+import { JsonTarefaStore } from '../../store/json-tarefa-store.js';
 
 function criarServico(ids: string[] = ['a', 'b', 'c', 'd']) {
   const store = new InMemoryTarefaStore();
@@ -206,4 +216,52 @@ describe('executarLinha', () => {
     });
   });
 
+  describe('arquivo de tarefas', () => {
+    function prepararArquivo(t: TestContext): string {
+      const dir = mkdtempSync(join(tmpdir(), 'notas-api-cli-'));
+      const caminho = join(dir, 'data', 'tarefas.json');
+      t.after(() => rmSync(dir, { recursive: true, force: true }));
+      return caminho;
+    }
+
+    it('compartilha tarefas entre duas instâncias do mesmo caminho', (t) => {
+      const caminho = prepararArquivo(t);
+      const primeira = new TarefaService(new JsonTarefaStore(caminho));
+      executarLinha(primeira, 'criar Comprar leite');
+
+      const segunda = new TarefaService(new JsonTarefaStore(caminho));
+      const resultado = executarLinha(segunda, 'listar');
+
+      assert.equal(resultado.erro, false);
+      assert.match(resultado.texto, /\[open\] [0-9a-f]{8} Comprar leite/);
+    });
+
+    it('informa erro legível e mantém a sessão ao listar com arquivo inválido', (t) => {
+      const caminho = prepararArquivo(t);
+      mkdirSync(join(caminho, '..'), { recursive: true });
+      writeFileSync(caminho, '{', 'utf8');
+      const service = new TarefaService(new JsonTarefaStore(caminho));
+
+      const resultado = executarLinha(service, 'listar');
+
+      assert.equal(resultado.erro, true);
+      assert.equal(resultado.encerrar, false);
+      assert.match(resultado.texto, /^Erro: arquivo de tarefas inválido/);
+      assert.equal(readFileSync(caminho, 'utf8'), '{');
+    });
+
+    it('informa erro legível e mantém a sessão ao criar com arquivo inválido', (t) => {
+      const caminho = prepararArquivo(t);
+      mkdirSync(join(caminho, '..'), { recursive: true });
+      writeFileSync(caminho, '{', 'utf8');
+      const service = new TarefaService(new JsonTarefaStore(caminho));
+
+      const resultado = executarLinha(service, 'criar Comprar leite');
+
+      assert.equal(resultado.erro, true);
+      assert.equal(resultado.encerrar, false);
+      assert.match(resultado.texto, /^Erro: arquivo de tarefas inválido/);
+      assert.equal(readFileSync(caminho, 'utf8'), '{');
+    });
+  });
 });
