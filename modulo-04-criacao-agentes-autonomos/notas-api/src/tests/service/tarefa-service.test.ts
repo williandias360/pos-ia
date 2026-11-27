@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { TarefaNaoEncontradaError } from '../../domain/erros.js';
+import {
+  ErroIOArquivoTarefasError,
+  TarefaNaoEncontradaError,
+} from '../../domain/erros.js';
+import type { Tarefa } from '../../domain/tarefa.js';
 import { TarefaService } from '../../service/tarefa-service.js';
 import { InMemoryTarefaStore } from '../../store/in-memory-tarefa-store.js';
+import type { TarefaStore } from '../../store/tarefa-store.js';
 
 function criarServico(ids: string[] = []) {
   const store = new InMemoryTarefaStore();
@@ -36,16 +41,42 @@ describe('TarefaService', () => {
       assert.equal(store.listar().length, 2);
     });
 
-    it('falha quando não consegue gerar um id único', () => {
+    it('falha após 10 tentativas quando não consegue gerar um id único', () => {
       const { service, store } = criarServico();
       store.criar({ id: 'a', titulo: 'Existente', status: 'open' });
-      const serviceSemIdNovo = new TarefaService(store, () => 'a');
+      let tentativas = 0;
+      const serviceSemIdNovo = new TarefaService(store, () => {
+        tentativas++;
+        return 'a';
+      });
 
       assert.throws(
         () => serviceSemIdNovo.criar({ titulo: 'Nova' }),
         /não foi possível gerar um id único/,
       );
+      assert.equal(tentativas, 10);
       assert.equal(service.listar().length, 1);
+    });
+
+    it('propaga erro de arquivo do store sem retentar', () => {
+      let tentativas = 0;
+      const storeComFalha: TarefaStore = {
+        criar() {
+          tentativas++;
+          throw new ErroIOArquivoTarefasError('/tmp/tarefas.json', 'EACCES');
+        },
+        listar: () => [],
+        buscarPorId: () => undefined,
+        salvar: () => {},
+        remover: () => {},
+      };
+      const service = new TarefaService(storeComFalha, () => 'a');
+
+      assert.throws(
+        () => service.criar({ titulo: 'Nova' }),
+        ErroIOArquivoTarefasError,
+      );
+      assert.equal(tentativas, 1);
     });
   });
 
@@ -117,6 +148,24 @@ describe('TarefaService', () => {
         () => service.concluir('nao-existe'),
         (erro) =>
           erro instanceof TarefaNaoEncontradaError && erro.id === 'nao-existe',
+      );
+    });
+    it('propaga TarefaNaoEncontradaError lançado por salvar', () => {
+      const tarefa: Tarefa = { id: 'a', titulo: 'Comprar leite', status: 'open' };
+      const store: TarefaStore = {
+        criar: () => {},
+        listar: () => [tarefa],
+        buscarPorId: () => ({ ...tarefa }),
+        salvar() {
+          throw new TarefaNaoEncontradaError('a');
+        },
+        remover: () => {},
+      };
+      const service = new TarefaService(store);
+
+      assert.throws(
+        () => service.concluir('a'),
+        (erro) => erro instanceof TarefaNaoEncontradaError && erro.id === 'a',
       );
     });
   });

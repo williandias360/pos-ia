@@ -1,4 +1,4 @@
-import { TarefaNaoEncontradaError } from '../domain/erros.js';
+import { IdTarefaDuplicadoError, TarefaNaoEncontradaError } from '../domain/erros.js';
 import type { CriarTarefaInput, FiltroTarefa, Tarefa } from '../domain/tarefa.js';
 import type { TarefaStore } from '../store/tarefa-store.js';
 import { gerarIdCurto } from './gerar-id.js';
@@ -12,14 +12,25 @@ export class TarefaService {
   ) {}
 
   criar(input: CriarTarefaInput): Tarefa {
-    const tarefa: Tarefa = {
-      id: this.gerarIdUnico(),
-      titulo: input.titulo,
-      status: 'open',
-    };
+    for (let tentativa = 0; tentativa < TENTATIVAS_ID; tentativa++) {
+      const tarefa: Tarefa = {
+        id: this.gerarId(),
+        titulo: input.titulo,
+        status: 'open',
+      };
 
-    this.store.criar(tarefa);
-    return tarefa;
+      try {
+        this.store.criar(tarefa);
+        return tarefa;
+      } catch (erro) {
+        if (erro instanceof IdTarefaDuplicadoError) {
+          continue;
+        }
+        throw erro;
+      }
+    }
+
+    throw new Error('não foi possível gerar um id único para a tarefa');
   }
 
   listar(filtro: FiltroTarefa = 'all'): Tarefa[] {
@@ -52,16 +63,5 @@ export class TarefaService {
     }
 
     this.store.remover(id);
-  }
-
-  private gerarIdUnico(): string {
-    for (let tentativa = 0; tentativa < TENTATIVAS_ID; tentativa++) {
-      const id = this.gerarId();
-      if (!this.store.buscarPorId(id)) {
-        return id;
-      }
-    }
-
-    throw new Error('não foi possível gerar um id único para a tarefa');
   }
 }
