@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { describe, it, type TestContext } from 'node:test';
-import { criarServicoTarefas } from '../../app.js';
 import { criarServidor } from '../../http/server.js';
 import { TarefaService } from '../../service/tarefa-service.js';
+import { InMemoryTarefaStore } from '../../store/in-memory-tarefa-store.js';
 import type { TarefaStore } from '../../store/tarefa-store.js';
 
 interface TarefaResposta {
@@ -20,7 +20,10 @@ interface ErroResposta {
   erro: string;
 }
 
-async function preparar(t: TestContext, service: TarefaService = criarServicoTarefas()) {
+async function preparar(
+  t: TestContext,
+  service: TarefaService = new TarefaService(new InMemoryTarefaStore()),
+) {
   const server = criarServidor(service);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
@@ -338,5 +341,4 @@ describe('HTTP /tarefas', () => {
       }
     });
   });
-
 });
