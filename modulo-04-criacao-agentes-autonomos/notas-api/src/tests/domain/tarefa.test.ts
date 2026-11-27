@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ZodError } from 'zod';
-import { TarefaNaoEncontradaError } from '../../domain/erros.js';
+import {
+  ArquivoTarefasInvalidoError,
+  ErroArquivoTarefasError,
+  ErroIOArquivoTarefasError,
+  IdTarefaDuplicadoError,
+  TarefaNaoEncontradaError,
+} from '../../domain/erros.js';
 import {
   CriarTarefaSchema,
   FiltroTarefaSchema,
@@ -92,3 +98,54 @@ describe('TarefaNaoEncontradaError', () => {
   });
 });
 
+describe('ErroArquivoTarefasError', () => {
+  it('expõe caminho, name e mensagem', () => {
+    const erro = new ErroArquivoTarefasError('falha no arquivo', '/tmp/tarefas.json');
+
+    assert.ok(erro instanceof Error);
+    assert.equal(erro.caminho, '/tmp/tarefas.json');
+    assert.equal(erro.name, 'ErroArquivoTarefasError');
+    assert.equal(erro.message, 'falha no arquivo');
+  });
+});
+
+describe('ArquivoTarefasInvalidoError', () => {
+  it('expõe caminho, motivo, name e mensagem com ambos', () => {
+    const erro = new ArquivoTarefasInvalidoError('/tmp/tarefas.json', 'JSON inválido');
+
+    assert.ok(erro instanceof ErroArquivoTarefasError);
+    assert.equal(erro.caminho, '/tmp/tarefas.json');
+    assert.equal(erro.motivo, 'JSON inválido');
+    assert.equal(erro.name, 'ArquivoTarefasInvalidoError');
+    assert.match(erro.message, /arquivo de tarefas inválido/);
+    assert.match(erro.message, /\/tmp\/tarefas\.json/);
+    assert.match(erro.message, /JSON inválido/);
+  });
+});
+
+describe('ErroIOArquivoTarefasError', () => {
+  it('expõe caminho, name, mensagem e preserva a cause', () => {
+    const causa = new Error('EACCES');
+    const erro = new ErroIOArquivoTarefasError('/tmp/tarefas.json', 'permissão negada', {
+      cause: causa,
+    });
+
+    assert.ok(erro instanceof ErroArquivoTarefasError);
+    assert.equal(erro.caminho, '/tmp/tarefas.json');
+    assert.equal(erro.name, 'ErroIOArquivoTarefasError');
+    assert.match(erro.message, /falha ao acessar o arquivo de tarefas/);
+    assert.match(erro.message, /permissão negada/);
+    assert.equal(erro.cause, causa);
+  });
+});
+
+describe('IdTarefaDuplicadoError', () => {
+  it('expõe id, name e mensagem', () => {
+    const erro = new IdTarefaDuplicadoError('a1b2c3d4');
+
+    assert.ok(erro instanceof Error);
+    assert.equal(erro.id, 'a1b2c3d4');
+    assert.equal(erro.name, 'IdTarefaDuplicadoError');
+    assert.equal(erro.message, 'id de tarefa já existe: a1b2c3d4');
+  });
+});
