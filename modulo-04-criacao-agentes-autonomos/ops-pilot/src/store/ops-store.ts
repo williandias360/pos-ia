@@ -1,0 +1,48 @@
+export type Criticality = "low" | "medium" | "high" | "critical";
+export type AlertStatus = "firing" | "resolved";
+export type AlertFilter = AlertStatus | "all";
+export type IncidentStatus = "open" | "resolved";
+
+export interface Service {
+  id: string;
+  name: string;
+  criticality: Criticality;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Alert {
+  id: string;
+  serviceId: string;
+  title: string;
+  severity: Criticality;
+  status: AlertStatus;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface Incident {
+  id: string;
+  title: string;
+  serviceId: string;
+  severity: Criticality;
+  status: IncidentStatus;
+  openedAt: string;
+  resolvedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OpenIncidentInput {
+  title: string;
+  service: string;
+  severity: Criticality;
+}
+
+export interface OpsStore {
+  listAlerts(filter?: AlertFilter): Promise<Alert[]>;
+  getService(idOrName: string): Promise<Service | undefined>;
+  openIncident(input: OpenIncidentInput): Promise<Incident>;
+  resolveIncident(id: string): Promise<Incident>;
+  listIncidents(): Promise<Incident[]>;
+}

@@ -1,0 +1,152 @@
+{
+  "services": [
+    {
+      "id": "svc-checkout",
+      "name": "Checkout",
+      "criticality": "critical",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
+    },
+    {
+      "id": "svc-payments",
+      "name": "Pagamentos",
+      "criticality": "critical",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
+    },
+    {
+      "id": "svc-auth",
+      "name": "Autenticação",
+      "criticality": "high",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
+    },
+    {
+      "id": "svc-search",
+      "name": "Busca",
+      "criticality": "medium",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
+    },
+    {
+      "id": "svc-notifications",
+      "name": "Notificações",
+      "criticality": "low",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "alert-001",
+      "serviceId": "svc-checkout",
+      "title": "Taxa de erro 5xx acima de 5%",
+      "severity": "critical",
+      "status": "firing",
+      "createdAt": "2026-11-23T09:00:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-002",
+      "serviceId": "svc-payments",
+      "title": "Latência p95 acima de 2s",
+      "severity": "high",
+      "status": "firing",
+      "createdAt": "2026-11-23T09:05:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-003",
+      "serviceId": "svc-notifications",
+      "title": "Fila de e-mails acumulada",
+      "severity": "medium",
+      "status": "firing",
+      "createdAt": "2026-11-23T09:10:00.000Z",
+      "resolvedAt": null
+    },
+    {
+      "id": "alert-004",
+      "serviceId": "svc-search",
+      "title": "Uso de CPU normalizado",
+      "severity": "low",
+      "status": "resolved",
+      "createdAt": "2026-11-20T08:00:00.000Z",
+      "resolvedAt": "2026-11-20T10:30:00.000Z"
+    },
+    {
+      "id": "alert-005",
+      "serviceId": "svc-auth",
+      "title": "Falha de login intermitente",
+      "severity": "high",
+      "status": "resolved",
+      "createdAt": "2026-11-21T11:00:00.000Z",
+      "resolvedAt": "2026-11-21T12:15:00.000Z"
+    },
+    {
+      "id": "alert-006",
+      "serviceId": "svc-payments",
+      "title": "Disco do banco acima de 80%",
+      "severity": "medium",
+      "status": "resolved",
+      "createdAt": "2026-11-22T14:00:00.000Z",
+      "resolvedAt": "2026-11-22T16:45:00.000Z"
+    }
+  ],
+  "incidents": [
+    {
+      "id": "inc-001",
+      "title": "Checkout degradado",
+      "serviceId": "svc-checkout",
+      "severity": "critical",
+      "status": "open",
+      "openedAt": "2026-11-23T09:15:00.000Z",
+      "resolvedAt": null,
+      "createdAt": "2026-11-23T09:15:00.000Z",
+      "updatedAt": "2026-11-23T09:15:00.000Z"
+    },
+    {
+      "id": "057ced96-b442-4330-911f-4e8c72f85fdd",
+      "title": "Incidente Sev2 - Taxa de erro 5xx acima de 5%",
+      "serviceId": "svc-checkout",
+      "severity": "high",
+      "status": "resolved",
+      "openedAt": "2026-12-01T00:10:56.300Z",
+      "resolvedAt": "2026-12-01T00:13:48.784Z",
+      "createdAt": "2026-12-01T00:10:56.300Z",
+      "updatedAt": "2026-12-01T00:13:48.784Z"
+    },
+    {
+      "id": "c2a1c01f-dfb0-4f06-8009-1c42ddc33051",
+      "title": "Latência p95 acima de 2s",
+      "serviceId": "svc-payments",
+      "severity": "high",
+      "status": "open",
+      "openedAt": "2026-12-01T00:13:29.990Z",
+      "resolvedAt": null,
+      "createdAt": "2026-12-01T00:13:29.990Z",
+      "updatedAt": "2026-12-01T00:13:29.990Z"
+    },
+    {
+      "id": "cc963005-c92f-4236-b6f2-af34032eabcf",
+      "title": "Checkout service incident",
+      "serviceId": "svc-checkout",
+      "severity": "medium",
+      "status": "open",
+      "openedAt": "2026-12-02T01:18:45.226Z",
+      "resolvedAt": null,
+      "createdAt": "2026-12-02T01:18:45.226Z",
+      "updatedAt": "2026-12-02T01:18:45.226Z"
+    },
+    {
+      "id": "b484ccf8-c3ab-4bf0-b20a-d0f8e79e6dc6",
+      "title": "Incidente no serviço checkout",
+      "serviceId": "svc-checkout",
+      "severity": "high",
+      "status": "open",
+      "openedAt": "2026-12-02T01:19:30.769Z",
+      "resolvedAt": null,
+      "createdAt": "2026-12-02T01:19:30.769Z",
+      "updatedAt": "2026-12-02T01:19:30.769Z"
+    }
+  ]
+}
