@@ -31,6 +31,16 @@ const incidentSchema = z.object({
   status: z.enum(["open", "resolved"]),
   openedAt: z.string().min(1),
   resolvedAt: z.string().min(1).nullable(),
+  summary: z.string().max(2000).nullable().default(null),
+  createdAt: z.string().min(1),
+  updatedAt: z.string().min(1),
+});
+
+const runbookSchema = z.object({
+  id: z.string().min(1),
+  serviceId: z.string().min(1),
+  title: z.string().min(1).max(200),
+  content: z.string().min(1),
   createdAt: z.string().min(1),
   updatedAt: z.string().min(1),
 });
@@ -39,6 +49,7 @@ export const seedDataSchema = z.object({
   services: z.array(serviceSchema),
   alerts: z.array(alertSchema),
   incidents: z.array(incidentSchema),
+  runbooks: z.array(runbookSchema).default([]),
 });
 
 export const DEFAULT_SEED_FILE = resolve(process.cwd(), "data", "ops-store.json");

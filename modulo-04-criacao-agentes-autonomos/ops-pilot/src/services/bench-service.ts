@@ -73,6 +73,7 @@ export function buildBenchSeedData(): SeedData {
     services: [...base.services, { ...CATALOG_SERVICE }],
     alerts: [...base.alerts, { ...CATALOG_ALERT }],
     incidents: base.incidents,
+    runbooks: base.runbooks,
   };
 }
 

@@ -16,8 +16,7 @@ import {
   runArena,
   type StrategyRegistry,
 } from "./services/arena-service.js";
-import { InMemoryOpsStore } from "./store/in-memory.js";
-import { DEFAULT_SEED_FILE } from "./store/seed-file.js";
+import { createSqliteOpsStore } from "./store/sqlite-runtime.js";
 
 const USAGE = [
   "Uso: npm run arena -- [objetivo] [opções]",
@@ -41,7 +40,7 @@ const maxIterationsSchema = z.coerce
   .max(32, "O limite de iterações deve ser no máximo 32.");
 
 function buildRegistry(): StrategyRegistry {
-  const store = new InMemoryOpsStore({ filePath: DEFAULT_SEED_FILE });
+  const store = createSqliteOpsStore();
   const tools = createAgentTools(store);
   const llm = createChatModelFromEnv();
 

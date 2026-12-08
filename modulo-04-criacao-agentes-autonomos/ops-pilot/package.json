@@ -7,6 +7,7 @@
     "arena": "node --env-file-if-exists=.env --import tsx src/arena.ts",
     "bench": "node --env-file-if-exists=.env --import tsx src/bench.ts",
     "seed": "node --env-file-if-exists=.env --import tsx src/scripts/seed.ts",
+    "mcp": "node --env-file-if-exists=.env --import tsx src/mcp/server.ts",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
@@ -14,10 +15,11 @@
     "@langchain/core": "^0.3.0",
     "@langchain/langgraph": "^0.2.0",
     "@langchain/openai": "^0.4.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "express": "^4.21.0",
     "pg": "^8.13.0",
     "sequelize": "^6.37.0",
-    "zod": "^3.23.0"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",

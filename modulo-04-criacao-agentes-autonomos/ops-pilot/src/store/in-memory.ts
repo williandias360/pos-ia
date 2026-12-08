@@ -9,8 +9,10 @@ import type {
   Alert,
   AlertFilter,
   Incident,
+  IncidentFilter,
   OpsStore,
   OpenIncidentInput,
+  Runbook,
   Service,
 } from "./ops-store.js";
 import { loadSeedFile, saveSeedFile } from "./seed-file.js";
@@ -35,10 +37,15 @@ function cloneIncident(incident: Incident): Incident {
   return { ...incident };
 }
 
+function cloneRunbook(runbook: Runbook): Runbook {
+  return { ...runbook };
+}
+
 export class InMemoryOpsStore implements OpsStore {
   private readonly services: Service[];
   private readonly alerts: Alert[];
   private readonly incidents: Incident[];
+  private readonly runbooks: Runbook[];
   private readonly idGenerator: () => string;
   private readonly now: () => string;
   private readonly filePath?: string;
@@ -50,6 +57,7 @@ export class InMemoryOpsStore implements OpsStore {
     this.services = data.services.map(cloneService);
     this.alerts = data.alerts.map(cloneAlert);
     this.incidents = data.incidents.map(cloneIncident);
+    this.runbooks = (data.runbooks ?? []).map(cloneRunbook);
     this.idGenerator = options.idGenerator ?? (() => randomUUID());
     this.now = options.now ?? (() => new Date().toISOString());
     this.filePath = options.filePath;
@@ -64,6 +72,7 @@ export class InMemoryOpsStore implements OpsStore {
       services: this.services.map(cloneService),
       alerts: this.alerts.map(cloneAlert),
       incidents: this.incidents.map(cloneIncident),
+      runbooks: this.runbooks.map(cloneRunbook),
     };
   }
 
@@ -104,6 +113,7 @@ export class InMemoryOpsStore implements OpsStore {
       status: "open",
       openedAt: timestamp,
       resolvedAt: null,
+      summary: null,
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -133,8 +143,27 @@ export class InMemoryOpsStore implements OpsStore {
     return cloneIncident(incident);
   }
 
-  async listIncidents(): Promise<Incident[]> {
-    return this.incidents.map(cloneIncident);
+  async listIncidents(filter: IncidentFilter = "all"): Promise<Incident[]> {
+    const incidents =
+      filter === "all"
+        ? this.incidents
+        : this.incidents.filter((incident) => incident.status === filter);
+
+    return incidents.map(cloneIncident);
+  }
+
+  async getRunbook(service: string): Promise<Runbook | undefined> {
+    const resolvedService = await this.getService(service);
+
+    if (!resolvedService) {
+      return undefined;
+    }
+
+    const runbook = this.runbooks.find(
+      (candidate) => candidate.serviceId === resolvedService.id,
+    );
+
+    return runbook ? cloneRunbook(runbook) : undefined;
   }
 }
 

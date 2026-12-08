@@ -8,7 +8,7 @@ Copiloto de plantão que gerencia alertas e incidentes de produção. A API é u
 - TypeScript ESM com `strict: true`
 - `zod` na fronteira (HTTP/CLI) para validar entrada e saída
 - Testes com `node:test` via `tsx`
-- Express com Postgres como banco (via `sequelize` + `pg`)
+- Express com SQLite local via `node:sqlite` (`DatabaseSync`)
 
 ## Comandos
 

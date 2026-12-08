@@ -4,8 +4,7 @@ import { createAgentRegistry, type StrategyRegistry } from "../agents/index.js";
 import { createChatModelFromEnv } from "../agents/model.js";
 import { createAgentTools } from "../agents/tools.js";
 import { DEFAULT_CHAT_TIMEOUT_MS } from "../services/chat-service.js";
-import { InMemoryOpsStore } from "../store/in-memory.js";
-import { DEFAULT_SEED_FILE } from "../store/seed-file.js";
+import { createSqliteOpsStore } from "../store/sqlite-runtime.js";
 import { createChatController } from "./chat-controller.js";
 import {
   invalidBodyPayload,
@@ -51,7 +50,7 @@ export function createApp(dependencies: AppDependencies): Express {
 }
 
 export function createRuntimeRegistry(): StrategyRegistry {
-  const store = new InMemoryOpsStore({ filePath: DEFAULT_SEED_FILE });
+  const store = createSqliteOpsStore();
   const tools = createAgentTools(store);
   const llm = createChatModelFromEnv();
 

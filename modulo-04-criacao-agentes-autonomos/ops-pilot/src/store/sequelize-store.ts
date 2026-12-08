@@ -10,8 +10,10 @@ import type {
   Alert,
   AlertFilter,
   Incident,
+  IncidentFilter,
   OpsStore,
   OpenIncidentInput,
+  Runbook,
   Service,
 } from "./ops-store.js";
 
@@ -67,6 +69,7 @@ function toIncident(row: {
   status: Incident["status"];
   openedAt: Date | string;
   resolvedAt: Date | string | null;
+  summary?: string | null;
   createdAt: Date | string;
   updatedAt: Date | string;
 }): Incident {
@@ -78,6 +81,7 @@ function toIncident(row: {
     status: row.status,
     openedAt: toIso(row.openedAt) ?? "",
     resolvedAt: toIso(row.resolvedAt),
+    summary: row.summary ?? null,
     createdAt: toIso(row.createdAt) ?? "",
     updatedAt: toIso(row.updatedAt) ?? "",
   };
@@ -157,8 +161,16 @@ export class SequelizeOpsStore implements OpsStore {
     return toIncident(row);
   }
 
-  async listIncidents(): Promise<Incident[]> {
-    const rows = await this.models.Incident.findAll({ order: [["openedAt", "ASC"]] });
+  async listIncidents(filter: IncidentFilter = "all"): Promise<Incident[]> {
+    const where = filter === "all" ? {} : { status: filter };
+    const rows = await this.models.Incident.findAll({
+      where,
+      order: [["openedAt", "ASC"]],
+    });
     return rows.map(toIncident);
+  }
+
+  async getRunbook(_service: string): Promise<Runbook | undefined> {
+    return undefined;
   }
 }

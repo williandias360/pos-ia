@@ -1,9 +1,10 @@
-import type { Alert, Incident, Service } from "./ops-store.js";
+import type { Alert, Incident, Runbook, Service } from "./ops-store.js";
 
 export interface SeedData {
   services: Service[];
   alerts: Alert[];
   incidents: Incident[];
+  runbooks: Runbook[];
 }
 
 const SERVICES: Service[] = [
@@ -110,8 +111,39 @@ const INCIDENTS: Incident[] = [
     status: "open",
     openedAt: "2026-11-23T09:15:00.000Z",
     resolvedAt: null,
+    summary: null,
     createdAt: "2026-11-23T09:15:00.000Z",
     updatedAt: "2026-11-23T09:15:00.000Z",
+  },
+];
+
+const RUNBOOKS: Runbook[] = [
+  {
+    id: "rb-checkout",
+    serviceId: "svc-checkout",
+    title: "Runbook de Checkout",
+    content:
+      "1. Confirme a taxa de erro 5xx e o latency p95 no painel de checkout. 2. Verifique logs de pagamento e filas de pedidos. 3. Se o erro persistir, acione o time de pagamentos e comunique o plantão.",
+    createdAt: "2026-11-18T08:00:00.000Z",
+    updatedAt: "2026-11-18T08:00:00.000Z",
+  },
+  {
+    id: "rb-payments",
+    serviceId: "svc-payments",
+    title: "Runbook de Pagamentos",
+    content:
+      "1. Verifique latência p95, erros do provedor e status das filas de cobrança. 2. Confirme se o incidente é do provedor externo. 3. Se necessário, ative o modo de contingência e escalone para o time financeiro.",
+    createdAt: "2026-11-18T08:00:00.000Z",
+    updatedAt: "2026-11-18T08:00:00.000Z",
+  },
+  {
+    id: "rb-auth",
+    serviceId: "svc-auth",
+    title: "Runbook de Autenticação",
+    content:
+      "1. Verifique falhas de login, emissão de tokens e latência do provedor de identidade. 2. Confirme o impacto em checkout e pagamentos. 3. Rotacione chaves apenas com aprovação e escale para segurança.",
+    createdAt: "2026-11-18T08:00:00.000Z",
+    updatedAt: "2026-11-18T08:00:00.000Z",
   },
 ];
 
@@ -127,10 +159,15 @@ function cloneIncident(incident: Incident): Incident {
   return { ...incident };
 }
 
+function cloneRunbook(runbook: Runbook): Runbook {
+  return { ...runbook };
+}
+
 export function buildSeedData(): SeedData {
   return {
     services: SERVICES.map(cloneService),
     alerts: ALERTS.map(cloneAlert),
     incidents: INCIDENTS.map(cloneIncident),
+    runbooks: RUNBOOKS.map(cloneRunbook),
   };
 }

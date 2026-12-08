@@ -56,6 +56,49 @@ export class IncidentAlreadyResolvedError extends DomainError {
   }
 }
 
+export class RunbookNotFoundError extends DomainError {
+  constructor(service: string) {
+    super("RUNBOOK_NOT_FOUND", `Runbook do serviço '${service}' não encontrado.`);
+  }
+}
+
+export class PersistenceError extends DomainError {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super("PERSISTENCE_ERROR", message, options);
+  }
+}
+
+export type ProviderStatusFailureReason =
+  | "timeout"
+  | "network"
+  | "http"
+  | "invalid-response";
+
+const PROVIDER_STATUS_ERROR_CODES: Record<ProviderStatusFailureReason, string> = {
+  timeout: "PROVIDER_STATUS_TIMEOUT",
+  network: "PROVIDER_STATUS_NETWORK",
+  http: "PROVIDER_STATUS_HTTP",
+  "invalid-response": "PROVIDER_STATUS_INVALID_RESPONSE",
+};
+
+export class ProviderStatusError extends DomainError {
+  readonly reason: ProviderStatusFailureReason;
+  readonly attempts: number;
+  readonly detail?: string;
+
+  constructor(
+    reason: ProviderStatusFailureReason,
+    message: string,
+    attempts: number,
+    detail?: string,
+  ) {
+    super(PROVIDER_STATUS_ERROR_CODES[reason], message);
+    this.reason = reason;
+    this.attempts = attempts;
+    this.detail = detail;
+  }
+}
+
 export class InvalidPlanError extends DomainError {
   constructor(message: string) {
     super("INVALID_PLAN", message);
