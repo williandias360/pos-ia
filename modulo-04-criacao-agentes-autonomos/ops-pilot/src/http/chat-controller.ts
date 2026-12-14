@@ -1,20 +1,37 @@
 import type { Request, Response } from "express";
-import { ChatTimeoutError, UnknownStrategyError } from "../agents/errors.js";
+import {
+  ChatTimeoutError,
+  ConversationNotFoundError,
+  UnknownStrategyError,
+} from "../agents/errors.js";
 import type { StrategyRegistry } from "../agents/index.js";
+import type { LearningScheduler } from "../learning/contracts.js";
+import type { MemoryStore } from "../memory/memory-store.js";
 import { runChat } from "../services/chat-service.js";
+import type { ConversationStore } from "../store/conversation-store.js";
+import {
+  invalidBodyPayload,
+  internalErrorPayload,
+} from "./error-payloads.js";
 import {
   chatRequestSchema,
   toValidationIssues,
   type ValidationIssue,
 } from "./schemas.js";
 
+export { invalidBodyPayload, internalErrorPayload } from "./error-payloads.js";
+
 export interface ChatControllerDependencies {
   registry: StrategyRegistry;
+  conversationStore: ConversationStore;
+  memoryStore: MemoryStore;
+  learning?: LearningScheduler;
   timeoutMs?: number;
 }
 
 export type ChatErrorCode =
   | "INVALID_BODY"
+  | "CONVERSATION_NOT_FOUND"
   | "UNKNOWN_STRATEGY"
   | "CHAT_TIMEOUT"
   | "INTERNAL_ERROR";
@@ -26,11 +43,12 @@ export interface ChatErrorPayload {
   validStrategies?: string[];
 }
 
-export function invalidBodyPayload(issues: ValidationIssue[]): ChatErrorPayload {
+export function conversationNotFoundPayload(
+  error: ConversationNotFoundError,
+): ChatErrorPayload {
   return {
-    code: "INVALID_BODY",
-    message: "Corpo da requisição inválido.",
-    issues,
+    code: "CONVERSATION_NOT_FOUND",
+    message: error.message,
   };
 }
 
@@ -52,13 +70,6 @@ export function timeoutPayload(error: ChatTimeoutError): ChatErrorPayload {
   };
 }
 
-export function internalErrorPayload(): ChatErrorPayload {
-  return {
-    code: "INTERNAL_ERROR",
-    message: "Erro interno ao processar a requisição.",
-  };
-}
-
 export function createChatController(dependencies: ChatControllerDependencies) {
   return async function chatController(request: Request, response: Response): Promise<void> {
     try {
@@ -71,6 +82,9 @@ export function createChatController(dependencies: ChatControllerDependencies) {
 
       const result = await runChat({
         registry: dependencies.registry,
+        conversationStore: dependencies.conversationStore,
+        memoryStore: dependencies.memoryStore,
+        learning: dependencies.learning,
         request: parsed.data,
         timeoutMs: dependencies.timeoutMs,
       });
@@ -79,8 +93,14 @@ export function createChatController(dependencies: ChatControllerDependencies) {
         answer: result.answer,
         trace: result.trace,
         metrics: result.metrics,
+        conversationId: result.conversationId,
       });
     } catch (error) {
+      if (error instanceof ConversationNotFoundError) {
+        response.status(404).json(conversationNotFoundPayload(error));
+        return;
+      }
+
       if (error instanceof UnknownStrategyError) {
         response
           .status(422)

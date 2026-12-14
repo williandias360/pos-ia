@@ -101,52 +101,35 @@
       "status": "open",
       "openedAt": "2026-11-23T09:15:00.000Z",
       "resolvedAt": null,
+      "summary": null,
       "createdAt": "2026-11-23T09:15:00.000Z",
       "updatedAt": "2026-11-23T09:15:00.000Z"
-    },
+    }
+  ],
+  "runbooks": [
     {
-      "id": "057ced96-b442-4330-911f-4e8c72f85fdd",
-      "title": "Incidente Sev2 - Taxa de erro 5xx acima de 5%",
+      "id": "rb-checkout",
       "serviceId": "svc-checkout",
-      "severity": "high",
-      "status": "resolved",
-      "openedAt": "2026-12-01T00:10:56.300Z",
-      "resolvedAt": "2026-12-01T00:13:48.784Z",
-      "createdAt": "2026-12-01T00:10:56.300Z",
-      "updatedAt": "2026-12-01T00:13:48.784Z"
+      "title": "Runbook de Checkout",
+      "content": "1. Confirme a taxa de erro 5xx e o latency p95 no painel de checkout. 2. Verifique logs de pagamento e filas de pedidos. 3. Se o erro persistir, acione o time de pagamentos e comunique o plantão.",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
     },
     {
-      "id": "c2a1c01f-dfb0-4f06-8009-1c42ddc33051",
-      "title": "Latência p95 acima de 2s",
+      "id": "rb-payments",
       "serviceId": "svc-payments",
-      "severity": "high",
-      "status": "open",
-      "openedAt": "2026-12-01T00:13:29.990Z",
-      "resolvedAt": null,
-      "createdAt": "2026-12-01T00:13:29.990Z",
-      "updatedAt": "2026-12-01T00:13:29.990Z"
+      "title": "Runbook de Pagamentos",
+      "content": "1. Verifique latência p95, erros do provedor e status das filas de cobrança. 2. Confirme se o incidente é do provedor externo. 3. Se necessário, ative o modo de contingência e escalone para o time financeiro.",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
     },
     {
-      "id": "cc963005-c92f-4236-b6f2-af34032eabcf",
-      "title": "Checkout service incident",
-      "serviceId": "svc-checkout",
-      "severity": "medium",
-      "status": "open",
-      "openedAt": "2026-12-02T01:18:45.226Z",
-      "resolvedAt": null,
-      "createdAt": "2026-12-02T01:18:45.226Z",
-      "updatedAt": "2026-12-02T01:18:45.226Z"
-    },
-    {
-      "id": "b484ccf8-c3ab-4bf0-b20a-d0f8e79e6dc6",
-      "title": "Incidente no serviço checkout",
-      "serviceId": "svc-checkout",
-      "severity": "high",
-      "status": "open",
-      "openedAt": "2026-12-02T01:19:30.769Z",
-      "resolvedAt": null,
-      "createdAt": "2026-12-02T01:19:30.769Z",
-      "updatedAt": "2026-12-02T01:19:30.769Z"
+      "id": "rb-auth",
+      "serviceId": "svc-auth",
+      "title": "Runbook de Autenticação",
+      "content": "1. Verifique falhas de login, emissão de tokens e latência do provedor de identidade. 2. Confirme o impacto em checkout e pagamentos. 3. Rotacione chaves apenas com aprovação e escale para segurança.",
+      "createdAt": "2026-11-18T08:00:00.000Z",
+      "updatedAt": "2026-11-18T08:00:00.000Z"
     }
   ]
 }

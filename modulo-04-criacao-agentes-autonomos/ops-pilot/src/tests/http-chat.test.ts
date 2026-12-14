@@ -13,13 +13,20 @@ import {
   startTestServer,
   type TestServer,
 } from "./helpers/http-chat.js";
+import { FakeConversationStore } from "./helpers/conversation-store.js";
+import { FakeMemoryStore } from "./helpers/memory-store.js";
 
 async function withServer<T>(
   registry: StrategyRegistry,
   run: (server: TestServer) => Promise<T>,
   timeoutMs?: number,
 ): Promise<T> {
-  const app = createApp({ registry, timeoutMs });
+  const app = createApp({
+    registry,
+    conversationStore: new FakeConversationStore(),
+    memoryStore: new FakeMemoryStore(),
+    timeoutMs,
+  });
   const server = await startTestServer(app);
 
   try {
@@ -44,9 +51,18 @@ test("POST /chat uses react by default and returns answer, trace and metrics", a
     const response = await postChat(server.url, { message: "  olá  " });
 
     assert.equal(response.status, 200);
-    assert.deepEqual(Object.keys(response.body).sort(), ["answer", "metrics", "trace"]);
+    assert.deepEqual(Object.keys(response.body).sort(), [
+      "answer",
+      "conversationId",
+      "metrics",
+      "trace",
+    ]);
     assert.equal(response.body.answer, "resposta react");
-    assert.deepEqual(response.body.metrics, { llmCalls: 1, latencyMs: 0 });
+    assert.deepEqual(response.body.metrics, {
+      llmCalls: 1,
+      latencyMs: 0,
+      historyMessages: 0,
+    });
 
     const trace = response.body.trace as Array<{ type: string }>;
     assert.ok(Array.isArray(trace));
@@ -88,7 +104,11 @@ test("POST /chat applies reflection once when reflect is true", async () => {
     assert.equal(registry.lastReflected?.name, "react");
     assert.equal(registry.reflectedReact.calls.length, 1);
     assert.equal(registry.react.calls.length, 0);
-    assert.deepEqual(response.body.metrics, { llmCalls: 2, latencyMs: 1 });
+    assert.deepEqual(response.body.metrics, {
+      llmCalls: 2,
+      latencyMs: 1,
+      historyMessages: 0,
+    });
 
     const trace = response.body.trace as Array<{ type: string }>;
     assert.ok(trace.some((event) => event.type === "critique"));
@@ -149,6 +169,7 @@ test("POST /chat rejects invalid bodies with 400 and per-field issues", async ()
     { payload: { message: "   " }, expectedPaths: ["message"] },
     { payload: { message: "a".repeat(4001) }, expectedPaths: ["message"] },
     { payload: { message: "x", strategy: "   " }, expectedPaths: ["strategy"] },
+    { payload: { message: "x", conversationId: "   " }, expectedPaths: ["conversationId"] },
     { payload: { message: "x", reflect: "sim" }, expectedPaths: ["reflect"] },
     { payload: { reflect: "sim" }, expectedPaths: ["message", "reflect"] },
   ];

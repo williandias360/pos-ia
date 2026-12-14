@@ -68,6 +68,21 @@ export class PersistenceError extends DomainError {
   }
 }
 
+export class ConversationNotFoundError extends DomainError {
+  constructor(id: string) {
+    super("CONVERSATION_NOT_FOUND", `Conversa '${id}' não encontrada.`);
+  }
+}
+
+export class InvalidHistoryLimitError extends DomainError {
+  constructor(limit: unknown) {
+    super(
+      "INVALID_HISTORY_LIMIT",
+      `O limite do histórico deve ser um inteiro positivo (recebido: ${String(limit)}).`,
+    );
+  }
+}
+
 export type ProviderStatusFailureReason =
   | "timeout"
   | "network"

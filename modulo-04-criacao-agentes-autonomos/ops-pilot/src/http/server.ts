@@ -1,32 +1,61 @@
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import express from "express";
 import type { Express, NextFunction, Request, Response } from "express";
 import { createAgentRegistry, type StrategyRegistry } from "../agents/index.js";
+import { createMemoryTools } from "../agents/memory-tools.js";
 import { createChatModelFromEnv } from "../agents/model.js";
 import { createAgentTools } from "../agents/tools.js";
+import type { LearningScheduler } from "../learning/contracts.js";
+import { createModelLearningEvaluator } from "../learning/evaluator.js";
+import { createLearningService } from "../learning/service.js";
+import { createSqliteMemoryStore } from "../memory/runtime.js";
+import type { MemoryStore } from "../memory/memory-store.js";
 import { DEFAULT_CHAT_TIMEOUT_MS } from "../services/chat-service.js";
-import { createSqliteOpsStore } from "../store/sqlite-runtime.js";
+import { createMemoryService } from "../services/memory-service.js";
+import type { ConversationStore } from "../store/conversation-store.js";
+import {
+  createSqliteConversationStore,
+  createSqliteOpsStore,
+} from "../store/sqlite-runtime.js";
 import { createChatController } from "./chat-controller.js";
 import {
   invalidBodyPayload,
   internalErrorPayload,
-} from "./chat-controller.js";
+} from "./error-payloads.js";
+import { createMemoryController } from "./memory-controller.js";
 import { invalidJsonIssue, payloadTooLargeIssue } from "./schemas.js";
 
 export interface AppDependencies {
   registry: StrategyRegistry;
+  conversationStore: ConversationStore;
+  memoryStore: MemoryStore;
+  learning?: LearningScheduler;
   timeoutMs?: number;
 }
 
 export function createApp(dependencies: AppDependencies): Express {
   const app = express();
   const timeoutMs = dependencies.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS;
+  const memoryService = createMemoryService({
+    memoryStore: dependencies.memoryStore,
+  });
+  const memoryController = createMemoryController({ memoryService });
 
   app.disable("x-powered-by");
   app.use(express.json());
   app.post(
     "/chat",
-    createChatController({ registry: dependencies.registry, timeoutMs }),
+    createChatController({
+      registry: dependencies.registry,
+      conversationStore: dependencies.conversationStore,
+      memoryStore: dependencies.memoryStore,
+      learning: dependencies.learning,
+      timeoutMs,
+    }),
   );
+  app.post("/memories", memoryController.create);
+  app.get("/memories", memoryController.list);
+  app.delete("/memories/:memoryId?", memoryController.remove);
 
   app.use(
     (error: unknown, _request: Request, response: Response, _next: NextFunction): void => {
@@ -49,10 +78,20 @@ export function createApp(dependencies: AppDependencies): Express {
   return app;
 }
 
-export function createRuntimeRegistry(): StrategyRegistry {
+export interface RuntimeRegistryOptions {
+  llm?: BaseChatModel;
+  memoryStore?: MemoryStore;
+}
+
+export function createRuntimeRegistry(
+  options: RuntimeRegistryOptions = {},
+): StrategyRegistry {
   const store = createSqliteOpsStore();
-  const tools = createAgentTools(store);
-  const llm = createChatModelFromEnv();
+  const tools = [
+    ...createAgentTools(store),
+    ...(options.memoryStore ? createMemoryTools(options.memoryStore) : []),
+  ];
+  const llm = options.llm ?? createChatModelFromEnv();
 
   return createAgentRegistry({ llm, tools });
 }
@@ -73,7 +112,18 @@ export function parsePort(raw: string | undefined): number {
 
 export async function startServer(): Promise<void> {
   const port = parsePort(process.env.PORT);
-  const app = createApp({ registry: createRuntimeRegistry() });
+  const llm = createChatModelFromEnv();
+  const memoryStore = createSqliteMemoryStore();
+  const learning = createLearningService({
+    evaluator: createModelLearningEvaluator(llm),
+    memoryStore,
+  });
+  const app = createApp({
+    registry: createRuntimeRegistry({ llm, memoryStore }),
+    conversationStore: createSqliteConversationStore(),
+    memoryStore,
+    learning,
+  });
 
   await new Promise<void>((resolve, reject) => {
     const server = app.listen(port);

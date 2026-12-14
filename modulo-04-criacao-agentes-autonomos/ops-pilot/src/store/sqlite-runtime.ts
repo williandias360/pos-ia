@@ -1,3 +1,4 @@
+import { SqliteConversationStore } from "./sqlite-conversation-store.js";
 import { SqliteOpsStore } from "./sqlite-ops-store.js";
 
 /**
@@ -8,4 +9,10 @@ export function createSqliteOpsStore(
   env: NodeJS.ProcessEnv = process.env,
 ): SqliteOpsStore {
   return new SqliteOpsStore({ path: env.OPSPILOT_DB });
+}
+
+export function createSqliteConversationStore(
+  env: NodeJS.ProcessEnv = process.env,
+): SqliteConversationStore {
+  return new SqliteConversationStore({ path: env.OPSPILOT_DB });
 }

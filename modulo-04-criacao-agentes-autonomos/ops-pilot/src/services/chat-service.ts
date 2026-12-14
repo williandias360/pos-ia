@@ -1,14 +1,34 @@
 import { ChatTimeoutError } from "../agents/errors.js";
+import { composePrompt } from "../agents/history.js";
 import { selectStrategy, type StrategyRegistry } from "../agents/index.js";
-import type { StrategyResult } from "../agents/strategy.js";
+import type { RunMetrics, StrategyResult } from "../agents/strategy.js";
 import type { ChatRequest } from "../http/schemas.js";
+import type { LearningScheduler } from "../learning/contracts.js";
+import {
+  createLearningTurn,
+  runWithChatTurn,
+} from "../learning/turn-context.js";
+import type { MemoryStore } from "../memory/memory-store.js";
+import type { ConversationStore } from "../store/conversation-store.js";
 
 export const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
+
+export interface ChatMetrics extends RunMetrics {
+  historyMessages: number;
+}
 
 export interface ChatRunOptions {
   registry: StrategyRegistry;
   request: ChatRequest;
+  conversationStore: ConversationStore;
+  memoryStore: MemoryStore;
+  learning?: LearningScheduler;
   timeoutMs?: number;
+}
+
+export interface ChatRunResult extends StrategyResult {
+  conversationId: string;
+  metrics: ChatMetrics;
 }
 
 /**
@@ -35,15 +55,71 @@ export function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-export async function runChat(options: ChatRunOptions): Promise<StrategyResult> {
+export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
+  const { conversationStore, request } = options;
+
+  const conversation = request.conversationId
+    ? { id: request.conversationId }
+    : await conversationStore.create();
+
+  // Loading the history also validates that a supplied conversation exists.
+  const history = request.conversationId
+    ? await conversationStore.lastMessages(conversation.id)
+    : [];
+
   const strategy = selectStrategy(
     options.registry,
-    options.request.strategy,
-    options.request.reflect,
+    request.strategy,
+    request.reflect,
   );
 
-  return withTimeout(
-    strategy.run({ objective: options.request.message }),
-    options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS,
-  );
+  const recalled = request.userId
+    ? await options.memoryStore.recall(request.userId, request.message)
+    : [];
+
+  const objective = composePrompt({
+    history,
+    memories: recalled.map((item) => item.memory.fact),
+    objective: request.message,
+  });
+
+  // Only turns with a userId get an isolated context; `forget_preference` reads it.
+  const turn = request.userId ? createLearningTurn() : undefined;
+  const executeStrategy = () =>
+    withTimeout(
+      strategy.run({ objective }),
+      options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS,
+    );
+
+  const result =
+    request.userId && turn
+      ? await runWithChatTurn({ userId: request.userId, turn }, executeStrategy)
+      : await executeStrategy();
+
+  // The turn is persisted atomically only after a successful execution.
+  await conversationStore.append(conversation.id, [
+    { role: "user", content: request.message },
+    { role: "assistant", content: result.answer },
+  ]);
+
+  // Learning is best-effort and only scheduled after the turn is durable.
+  if (request.userId && turn && !turn.forgetUsed) {
+    try {
+      options.learning?.schedule({
+        userId: request.userId,
+        message: request.message,
+      });
+    } catch {
+      // A faulty scheduler must never change the chat response.
+    }
+  }
+
+  return {
+    ...result,
+    conversationId: conversation.id,
+    metrics: {
+      ...result.metrics,
+      historyMessages: history.length,
+    },
+  };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const MAX_CHAT_MESSAGE_LENGTH = 4000;
+export const MAX_USER_ID_LENGTH = 200;
 
 export const chatRequestSchema = z.object({
   message: z
@@ -14,6 +15,11 @@ export const chatRequestSchema = z.object({
       MAX_CHAT_MESSAGE_LENGTH,
       `message deve ter no máximo ${MAX_CHAT_MESSAGE_LENGTH} caracteres.`,
     ),
+  conversationId: z
+    .string({ invalid_type_error: "conversationId deve ser texto." })
+    .trim()
+    .min(1, "conversationId não pode ser vazio.")
+    .optional(),
   strategy: z
     .string({ invalid_type_error: "strategy deve ser texto." })
     .trim()
@@ -22,6 +28,15 @@ export const chatRequestSchema = z.object({
   reflect: z
     .boolean({ invalid_type_error: "reflect deve ser booleano." })
     .default(false),
+  userId: z
+    .string({ invalid_type_error: "userId deve ser texto." })
+    .trim()
+    .min(1, "userId não pode ser vazio.")
+    .max(
+      MAX_USER_ID_LENGTH,
+      `userId deve ter no máximo ${MAX_USER_ID_LENGTH} caracteres.`,
+    )
+    .optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
