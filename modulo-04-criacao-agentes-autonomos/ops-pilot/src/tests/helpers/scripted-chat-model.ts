@@ -34,6 +34,7 @@ export class ScriptedChatModel extends BaseChatModel {
     const response = this.responses[Math.min(this.index, this.responses.length - 1)];
     this.index += 1;
     this.calls += 1;
+    const usage = response.usage_metadata;
 
     return {
       generations: [
@@ -42,6 +43,18 @@ export class ScriptedChatModel extends BaseChatModel {
           message: response,
         },
       ],
+      // Mirrors the provider path: usage_metadata becomes llmOutput.tokenUsage.
+      ...(usage
+        ? {
+            llmOutput: {
+              tokenUsage: {
+                promptTokens: usage.input_tokens,
+                completionTokens: usage.output_tokens,
+                totalTokens: usage.total_tokens,
+              },
+            },
+          }
+        : {}),
     };
   }
 

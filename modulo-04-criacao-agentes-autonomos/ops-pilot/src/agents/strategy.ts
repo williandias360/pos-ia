@@ -1,3 +1,5 @@
+import type { TokenUsage } from "../context/tokens.js";
+
 export type ToolName = "list_alerts" | "open_incident" | "resolve_incident";
 
 export type TraceEvent =
@@ -39,10 +41,14 @@ export interface StrategyResult {
   trace: TraceEvent[];
   metrics: RunMetrics;
   reflection?: ReflectionSummary;
+  /** Real prompt usage of every model call in the turn, when reported. */
+  usage?: TokenUsage;
 }
 
 export interface ReasoningStrategy {
   readonly name: string;
+  /** Main system instruction, exposed so the chat can estimate its size. */
+  readonly systemPrompt?: string;
   run(input: ReasoningInput, options?: RunOptions): Promise<StrategyResult>;
 }
 

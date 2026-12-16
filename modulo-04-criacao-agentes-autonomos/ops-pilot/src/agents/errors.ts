@@ -68,6 +68,16 @@ export class PersistenceError extends DomainError {
   }
 }
 
+export class SummarizationFailedError extends DomainError {
+  constructor(options?: { cause?: unknown }) {
+    super(
+      "SUMMARIZATION_FAILED",
+      "A sumarização do histórico falhou; a conversa continuará sem atualizar o resumo.",
+      options,
+    );
+  }
+}
+
 export class ConversationNotFoundError extends DomainError {
   constructor(id: string) {
     super("CONVERSATION_NOT_FOUND", `Conversa '${id}' não encontrada.`);

@@ -181,7 +181,13 @@ test("learning does not add metrics to the response", async () => {
 
     const metrics = response.body.metrics as Record<string, unknown>;
 
-    assert.deepEqual(Object.keys(metrics).sort(), ["historyMessages", "latencyMs", "llmCalls"]);
+    assert.deepEqual(Object.keys(metrics).sort(), [
+      "contextBreakdown",
+      "historyMessages",
+      "latencyMs",
+      "llmCalls",
+      "promptTokens",
+    ]);
     assert.equal(metrics.llmCalls, 1);
   });
 });

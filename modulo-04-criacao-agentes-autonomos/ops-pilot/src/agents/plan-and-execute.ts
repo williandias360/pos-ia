@@ -424,6 +424,7 @@ export function createPlanAndExecuteStrategy(
 
   return {
     name: "plan-and-execute",
+    systemPrompt: PLANNER_PROMPT,
     async run(input, runOptions: RunOptions = {}): Promise<StrategyResult> {
       const requestedLimit = runOptions.maxIterations ?? DEFAULT_MAX_ITERATIONS;
 
@@ -451,6 +452,7 @@ export function createPlanAndExecuteStrategy(
         answer,
         trace,
         metrics: buildMetrics(counter, startedAt),
+        usage: counter.usage(),
       };
     },
   };

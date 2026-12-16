@@ -3,6 +3,7 @@ import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import { CriticOutputError, InvalidReflectionLimitError } from "./errors.js";
 import { buildMetrics, CountingCallbackHandler } from "./metrics.js";
+import { sumUsage, type TokenUsage } from "../context/tokens.js";
 import {
   DEFAULT_MAX_REFLECTIONS,
   type ReasoningInput,
@@ -54,6 +55,8 @@ export interface CritiqueResult {
   approved: boolean;
   feedback: string;
   metrics: RunMetrics;
+  /** Real prompt usage of the critic call, when the runtime reports it. */
+  usage?: TokenUsage;
 }
 
 export interface Critic {
@@ -153,6 +156,7 @@ export class ModelCritic implements Critic {
       approved: parsed.data.approved,
       feedback: parsed.data.feedback,
       metrics: buildMetrics(counter, startedAt),
+      usage: counter.usage(),
     };
   }
 }
@@ -203,6 +207,7 @@ export function withReflection(
 
   return {
     name: `reflect:${strategy.name}`,
+    ...(strategy.systemPrompt ? { systemPrompt: strategy.systemPrompt } : {}),
 
     async run(input, runOptions: RunOptions = {}): Promise<StrategyResult> {
       if (maxReflections === 0) {
@@ -212,6 +217,7 @@ export function withReflection(
       let result = await strategy.run(input, runOptions);
       const trace: TraceEvent[] = [...result.trace];
       let metrics = result.metrics;
+      let usage = result.usage;
       let attempts = 0;
       let approved = false;
       let exhausted = false;
@@ -229,6 +235,7 @@ export function withReflection(
         });
 
         metrics = sumMetrics(metrics, verdict.metrics);
+        usage = sumUsage(usage, verdict.usage);
         lastFeedback = verdict.feedback;
         trace.push({ type: "critique", content: verdict.feedback });
 
@@ -247,6 +254,7 @@ export function withReflection(
           runOptions,
         );
         metrics = sumMetrics(metrics, result.metrics);
+        usage = sumUsage(usage, result.usage);
         trace.push(...result.trace);
       }
 
@@ -262,6 +270,7 @@ export function withReflection(
         trace: finalizeTrace(trace, result.answer),
         metrics,
         reflection,
+        ...(usage ? { usage } : {}),
       };
     },
   };

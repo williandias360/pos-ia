@@ -62,6 +62,14 @@ test("POST /chat uses react by default and returns answer, trace and metrics", a
       llmCalls: 1,
       latencyMs: 0,
       historyMessages: 0,
+      promptTokens: null,
+      contextBreakdown: {
+        system: 0,
+        history: 0,
+        memories: 0,
+        request: 1,
+        total: 1,
+      },
     });
 
     const trace = response.body.trace as Array<{ type: string }>;
@@ -108,6 +116,14 @@ test("POST /chat applies reflection once when reflect is true", async () => {
       llmCalls: 2,
       latencyMs: 1,
       historyMessages: 0,
+      promptTokens: null,
+      contextBreakdown: {
+        system: 0,
+        history: 0,
+        memories: 0,
+        request: 1,
+        total: 1,
+      },
     });
 
     const trace = response.body.trace as Array<{ type: string }>;

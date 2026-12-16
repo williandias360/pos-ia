@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { composeHistory } from "../agents/history.js";
+import { composeHistory, composePrompt, normalizeMemories } from "../agents/history.js";
 
 test("composeHistory returns the objective unchanged without history", () => {
   const objective = "Liste os alertas.";
@@ -48,4 +48,35 @@ test("composeHistory does not mutate messages or objective", () => {
     { role: "user", content: "a" },
     { role: "assistant", content: "b" },
   ]);
+});
+
+test("normalizeMemories trims facts and drops empty ones in order", () => {
+  assert.deepEqual(
+    normalizeMemories(["  prefere checkout  ", "", "   ", "usa plantão"]),
+    ["prefere checkout", "usa plantão"],
+  );
+  assert.deepEqual(normalizeMemories([]), []);
+});
+
+test("normalizeMemories never mutates the received facts", () => {
+  const facts = Object.freeze(["  a  ", "b"]);
+
+  normalizeMemories(facts);
+
+  assert.deepEqual(facts, ["  a  ", "b"]);
+});
+
+test("composePrompt injects exactly the normalized facts", () => {
+  const prompt = composePrompt({
+    history: [],
+    memories: ["  prefere checkout  ", "   "],
+    objective: "Liste os alertas.",
+  });
+
+  assert.equal(
+    prompt,
+    ["[Memórias relevantes do usuário]", "- prefere checkout", "", "[Pedido atual]", "Liste os alertas."].join(
+      "\n",
+    ),
+  );
 });

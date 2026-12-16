@@ -10,9 +10,11 @@ import type {
   StrategyResult,
   TraceEvent,
 } from "../../agents/strategy.js";
+import type { TokenUsage } from "../../context/tokens.js";
 
 export interface FakeStrategy extends ReasoningStrategy {
   readonly calls: ReasoningInput[];
+  readonly systemPrompt?: string;
 }
 
 export interface FakeStrategyOptions {
@@ -20,6 +22,8 @@ export interface FakeStrategyOptions {
   answerFor?: (input: ReasoningInput) => string;
   trace?: TraceEvent[];
   metrics?: RunMetrics;
+  systemPrompt?: string;
+  usage?: TokenUsage;
 }
 
 export function createFakeStrategy(
@@ -31,6 +35,7 @@ export function createFakeStrategy(
   return {
     name,
     calls,
+    ...(options.systemPrompt ? { systemPrompt: options.systemPrompt } : {}),
     async run(input: ReasoningInput, _options?: RunOptions): Promise<StrategyResult> {
       calls.push(input);
       const answer = options.answerFor
@@ -45,6 +50,7 @@ export function createFakeStrategy(
         answer,
         trace,
         metrics: options.metrics ?? { llmCalls: 1, latencyMs: 0 },
+        ...(options.usage ? { usage: { ...options.usage } } : {}),
       };
     },
   };

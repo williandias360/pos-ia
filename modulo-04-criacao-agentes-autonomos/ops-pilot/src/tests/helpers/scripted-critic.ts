@@ -4,9 +4,11 @@ import type {
   CritiqueResult,
 } from "../../agents/reflection.js";
 import type { RunMetrics } from "../../agents/strategy.js";
+import type { TokenUsage } from "../../context/tokens.js";
 
 export type ScriptedVerdict = Pick<CritiqueResult, "approved" | "feedback"> & {
   metrics?: RunMetrics;
+  usage?: TokenUsage;
 };
 
 /**
@@ -33,6 +35,7 @@ export class ScriptedCritic implements Critic {
       approved: verdict.approved,
       feedback: verdict.feedback,
       metrics: verdict.metrics ?? { llmCalls: 1, latencyMs: 1 },
+      ...(verdict.usage ? { usage: { ...verdict.usage } } : {}),
     };
   }
 }

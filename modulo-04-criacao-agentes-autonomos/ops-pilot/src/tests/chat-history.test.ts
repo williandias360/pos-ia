@@ -88,7 +88,7 @@ test("a conversation with one prior turn reports two history messages", async ()
   });
 });
 
-test("exactly twelve prior messages all enter the prompt", async () => {
+test("exactly eight prior messages all enter the prompt", async () => {
   const registry = createAgentLikeFakeRegistry();
   const store = new FakeConversationStore();
   const id = await seedTurns(store, 6);
@@ -98,13 +98,13 @@ test("exactly twelve prior messages all enter the prompt", async () => {
     const objective = String(registry.react.calls[0]?.objective);
     const lines = objective.split("\n");
 
-    assert.equal(metrics(response.body).historyMessages, 12);
-    assert.ok(lines.includes("Usuário: m1"));
+    assert.equal(metrics(response.body).historyMessages, 8);
+    assert.ok(lines.includes("Usuário: m5"));
     assert.ok(lines.includes("Assistente: m12"));
   });
 });
 
-test("more than twelve prior messages keep only the twelve most recent in order", async () => {
+test("more than eight prior messages keep only the eight most recent in order", async () => {
   const registry = createAgentLikeFakeRegistry();
   const store = new FakeConversationStore();
   const id = await seedTurns(store, 7);
@@ -114,12 +114,12 @@ test("more than twelve prior messages keep only the twelve most recent in order"
     const objective = String(registry.react.calls[0]?.objective);
     const lines = objective.split("\n");
 
-    assert.equal(metrics(response.body).historyMessages, 12);
+    assert.equal(metrics(response.body).historyMessages, 8);
     assert.ok(!lines.includes("Usuário: m1"));
     assert.ok(!lines.includes("Assistente: m2"));
-    assert.ok(lines.includes("Usuário: m3"));
+    assert.ok(lines.includes("Usuário: m7"));
     assert.ok(lines.includes("Assistente: m14"));
-    assert.ok(objective.indexOf("Usuário: m3") < objective.indexOf("Assistente: m14"));
+    assert.ok(objective.indexOf("Usuário: m7") < objective.indexOf("Assistente: m14"));
   });
 });
 
@@ -140,6 +140,14 @@ test("historyMessages is counted once with reflection enabled", async () => {
       llmCalls: 2,
       latencyMs: 1,
       historyMessages: 4,
+      promptTokens: null,
+      contextBreakdown: {
+        system: 0,
+        history: 4,
+        memories: 0,
+        request: 2,
+        total: 6,
+      },
     });
     assert.equal(registry.react.calls.length, 0);
     assert.equal(registry.reflectedReact.calls.length, 1);

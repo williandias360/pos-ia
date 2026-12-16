@@ -13,6 +13,7 @@ import type { MemoryStore } from "../memory/memory-store.js";
 import { DEFAULT_CHAT_TIMEOUT_MS } from "../services/chat-service.js";
 import { createMemoryService } from "../services/memory-service.js";
 import type { ConversationStore } from "../store/conversation-store.js";
+import type { EventWriter, SummarizeEventCallback } from "../types/summarize-events.js";
 import {
   createSqliteConversationStore,
   createSqliteOpsStore,
@@ -23,6 +24,7 @@ import {
   internalErrorPayload,
 } from "./error-payloads.js";
 import { createMemoryController } from "./memory-controller.js";
+import { createSummaryController } from "./summary-controller.js";
 import { invalidJsonIssue, payloadTooLargeIssue } from "./schemas.js";
 
 export interface AppDependencies {
@@ -31,6 +33,10 @@ export interface AppDependencies {
   memoryStore: MemoryStore;
   learning?: LearningScheduler;
   timeoutMs?: number;
+  summarizationModel?: BaseChatModel;
+  onSummarize?: SummarizeEventCallback;
+  writeSummarizeEvent?: EventWriter;
+  env?: NodeJS.ProcessEnv;
 }
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -51,11 +57,19 @@ export function createApp(dependencies: AppDependencies): Express {
       memoryStore: dependencies.memoryStore,
       learning: dependencies.learning,
       timeoutMs,
+      summarizationModel: dependencies.summarizationModel,
+      onSummarize: dependencies.onSummarize,
+      writeSummarizeEvent: dependencies.writeSummarizeEvent,
+      env: dependencies.env,
     }),
   );
   app.post("/memories", memoryController.create);
   app.get("/memories", memoryController.list);
   app.delete("/memories/:memoryId?", memoryController.remove);
+  app.get(
+    "/conversations/:conversationId/summary",
+    createSummaryController({ conversationStore: dependencies.conversationStore }),
+  );
 
   app.use(
     (error: unknown, _request: Request, response: Response, _next: NextFunction): void => {
@@ -123,6 +137,7 @@ export async function startServer(): Promise<void> {
     conversationStore: createSqliteConversationStore(),
     memoryStore,
     learning,
+    summarizationModel: llm,
   });
 
   await new Promise<void>((resolve, reject) => {

@@ -66,6 +66,7 @@ export function createReactStrategy(options: ReactStrategyOptions): ReasoningStr
 
   return {
     name: "react",
+    systemPrompt: options.prompt ?? SYSTEM_PROMPT,
     async run(input, runOptions: RunOptions = {}): Promise<StrategyResult> {
       const maxIterations = runOptions.maxIterations ?? DEFAULT_MAX_ITERATIONS;
 
@@ -117,6 +118,7 @@ export function createReactStrategy(options: ReactStrategyOptions): ReasoningStr
         answer,
         trace,
         metrics: buildMetrics(counter, startedAt),
+        usage: counter.usage(),
       };
     },
   };

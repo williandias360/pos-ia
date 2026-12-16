@@ -21,6 +21,7 @@ import {
   type TraceEvent,
 } from "../agents/strategy.js";
 import { createAgentTools } from "../agents/tools.js";
+import type { TokenUsage } from "../context/tokens.js";
 import { InMemoryOpsStore } from "../store/in-memory.js";
 import { ScriptedChatModel } from "./helpers/scripted-chat-model.js";
 import { ScriptedCritic } from "./helpers/scripted-critic.js";
@@ -55,6 +56,8 @@ class ScriptedStrategy implements ReasoningStrategy {
     readonly name: string,
     private readonly traces: TraceEvent[][],
     private readonly metrics: RunMetrics = BASE_METRICS,
+    private readonly usage?: TokenUsage,
+    readonly systemPrompt?: string,
   ) {}
 
   async run(input: ReasoningInput, options?: RunOptions): Promise<StrategyResult> {
@@ -67,6 +70,7 @@ class ScriptedStrategy implements ReasoningStrategy {
       answer: answerOf(trace),
       trace,
       metrics: { ...this.metrics },
+      ...(this.usage ? { usage: { ...this.usage } } : {}),
     };
   }
 }
@@ -424,4 +428,87 @@ test("reflection over plan-and-execute preserves the plan trace", async () => {
     ),
   );
   assert.equal(result.trace.at(-1)?.type, "answer");
+});
+
+test("reflection sums real usage across base, critic and regeneration", async () => {
+  const strategy = new ScriptedStrategy(
+    "fake",
+    [baseTrace("primeira resposta"), baseTrace("resposta corrigida")],
+    BASE_METRICS,
+    { promptTokens: 100 },
+  );
+  const critic = new ScriptedCritic([
+    { approved: false, feedback: "faltou citar o alerta crítico", usage: { promptTokens: 10 } },
+    { approved: true, feedback: "agora está sustentada", usage: { promptTokens: 20 } },
+  ]);
+  const reflected = withReflection(strategy, { llm: scriptedLlm(), critic });
+
+  const result = await reflected.run({ objective: "Investigar." });
+
+  assert.deepEqual(result.usage, { promptTokens: 230 });
+});
+
+test("reflection sums usage of the first answer and its approval", async () => {
+  const strategy = new ScriptedStrategy(
+    "fake",
+    [baseTrace("resposta base")],
+    BASE_METRICS,
+    { promptTokens: 50 },
+  );
+  const critic = new ScriptedCritic([
+    { approved: true, feedback: "sustentada", usage: { promptTokens: 10 } },
+  ]);
+  const reflected = withReflection(strategy, { llm: scriptedLlm(), critic });
+
+  const result = await reflected.run({ objective: "Investigar." });
+
+  assert.equal(strategy.inputs.length, 1);
+  assert.deepEqual(result.usage, { promptTokens: 60 });
+});
+
+test("reflection reports null usage when no call reports tokens", async () => {
+  const strategy = new ScriptedStrategy("fake", [baseTrace("resposta")]);
+  const critic = new ScriptedCritic([{ approved: true, feedback: "ok" }]);
+  const reflected = withReflection(strategy, { llm: scriptedLlm(), critic });
+
+  const result = await reflected.run({ objective: "Investigar." });
+
+  assert.deepEqual(result.usage, { promptTokens: null });
+});
+
+test("ModelCritic reports the real prompt usage of its own call", async () => {
+  const llm = new ScriptedChatModel([
+    new AIMessage({
+      content: JSON.stringify({ approved: true, feedback: "ok" }),
+      usage_metadata: { input_tokens: 33, output_tokens: 4, total_tokens: 37 },
+    }),
+  ]);
+  const critic = new ModelCritic(llm);
+
+  const verdict = await critic.critique({
+    objective: "Investigar o plantão.",
+    answer: "Há 3 alertas.",
+    observations: [{ content: "3 alertas em disparo" }],
+    attempt: 1,
+  });
+
+  assert.deepEqual(verdict.usage, { promptTokens: 33 });
+});
+
+test("reflection inherits the main system prompt of the base strategy", () => {
+  const strategy = new ScriptedStrategy(
+    "fake",
+    [baseTrace("resposta")],
+    BASE_METRICS,
+    undefined,
+    "Instrução principal do fake.",
+  );
+  const reflected = withReflection(strategy, { llm: scriptedLlm() });
+  const withoutPrompt = withReflection(
+    new ScriptedStrategy("fake", [baseTrace("resposta")]),
+    { llm: scriptedLlm() },
+  );
+
+  assert.equal(reflected.systemPrompt, "Instrução principal do fake.");
+  assert.equal(withoutPrompt.systemPrompt, undefined);
 });

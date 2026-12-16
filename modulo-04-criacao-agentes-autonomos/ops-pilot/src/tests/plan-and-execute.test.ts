@@ -305,3 +305,54 @@ test("model adapters plan, execute with tools and finish with scripted responses
   assert.equal(result.trace.at(-1)?.type, "answer");
   assert.ok(result.metrics.llmCalls >= 4, "conta planner, executor e replanner");
 });
+
+test("plan-and-execute aggregates real prompt usage from planner, executor and replanner", async () => {
+  const usage = (input: number, output: number) => ({
+    input_tokens: input,
+    output_tokens: output,
+    total_tokens: input + output,
+  });
+
+  const llm = new ScriptedChatModel([
+    new AIMessage({
+      content: JSON.stringify({ steps: ["listar alertas em disparo"] }),
+      usage_metadata: usage(30, 10),
+    }),
+    new AIMessage({
+      content: "Há três alertas em disparo.",
+      usage_metadata: usage(70, 12),
+    }),
+    new AIMessage({
+      content: JSON.stringify({
+        decision: "finish",
+        remainingSteps: [],
+        critique: "o passo já respondeu ao objetivo",
+        answer: "Plantão priorizado.",
+      }),
+      usage_metadata: usage(20, 8),
+    }),
+  ]);
+
+  const strategy = createPlanAndExecuteStrategy({
+    llm,
+    tools: createAgentTools(new InMemoryOpsStore()),
+  });
+
+  const result = await strategy.run(
+    { objective: "Priorize os alertas em disparo." },
+    { maxIterations: 2 },
+  );
+
+  assert.equal(result.answer, "Plantão priorizado.");
+  assert.equal(result.metrics.llmCalls, 3);
+  assert.deepEqual(result.usage, { promptTokens: 120 });
+});
+
+test("plan-and-execute exposes the planner prompt as the main system prompt", () => {
+  const strategy = createPlanAndExecuteStrategy({
+    llm: new ScriptedChatModel([new AIMessage("{}")]),
+    tools: createAgentTools(new InMemoryOpsStore()),
+  });
+
+  assert.match(strategy.systemPrompt ?? "", /planejador do OpsPilot/);
+});

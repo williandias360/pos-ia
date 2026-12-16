@@ -1,8 +1,15 @@
 import { ChatTimeoutError } from "../agents/errors.js";
-import { composePrompt } from "../agents/history.js";
 import { selectStrategy, type StrategyRegistry } from "../agents/index.js";
 import type { RunMetrics, StrategyResult } from "../agents/strategy.js";
+import {
+  buildContext,
+  parseContextBudget,
+} from "../context/context-builder.js";
+import type { ContextBreakdown } from "../context/tokens.js";
 import type { ChatRequest } from "../http/schemas.js";
+import { summarizeDisplacedMessages } from "./summarization-service.js";
+import type { EventWriter, SummarizeEventCallback } from "../types/summarize-events.js";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { LearningScheduler } from "../learning/contracts.js";
 import {
   createLearningTurn,
@@ -15,6 +22,10 @@ export const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
 
 export interface ChatMetrics extends RunMetrics {
   historyMessages: number;
+  /** Real prompt tokens of every model call in the turn, or `null`. */
+  promptTokens: number | null;
+  /** Estimated tokens per context source, always present on a 200. */
+  contextBreakdown: ContextBreakdown;
 }
 
 export interface ChatRunOptions {
@@ -24,6 +35,10 @@ export interface ChatRunOptions {
   memoryStore: MemoryStore;
   learning?: LearningScheduler;
   timeoutMs?: number;
+  summarizationModel?: BaseChatModel;
+  onSummarize?: SummarizeEventCallback;
+  writeSummarizeEvent?: EventWriter;
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface ChatRunResult extends StrategyResult {
@@ -67,6 +82,27 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     ? await conversationStore.lastMessages(conversation.id)
     : [];
 
+  let summary: Awaited<ReturnType<typeof summarizeDisplacedMessages>> = null;
+  try {
+    summary = await conversationStore.getSummary(conversation.id);
+  } catch {
+    summary = null;
+  }
+  if (options.summarizationModel) {
+    try {
+      summary = await summarizeDisplacedMessages({
+        store: conversationStore,
+        conversationId: conversation.id,
+        llm: options.summarizationModel,
+        onEmit: options.onSummarize,
+        writeEvent: options.writeSummarizeEvent,
+      });
+    } catch {
+      // Summaries are best-effort; a failure must not degrade the chat turn.
+      // Keep the last persisted summary (if any); never surface summary errors.
+    }
+  }
+
   const strategy = selectStrategy(
     options.registry,
     request.strategy,
@@ -77,11 +113,24 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     ? await options.memoryStore.recall(request.userId, request.message)
     : [];
 
-  const objective = composePrompt({
-    history,
-    memories: recalled.map((item) => item.memory.fact),
-    objective: request.message,
-  });
+  const budget = parseContextBudget(options.env ?? process.env);
+  const built = buildContext(
+    {
+      system: strategy.systemPrompt,
+      summary: summary?.text,
+      history,
+      memories: recalled.map((item) => ({
+        fact: item.memory.fact,
+        score: item.score,
+      })),
+      objective: request.message,
+    },
+    budget,
+  );
+
+  // Estimated from the assembled sections: it portrays exactly what the strategy sees.
+  const contextBreakdown = built.breakdown;
+  const objective = built.prompt;
 
   // Only turns with a userId get an isolated context; `forget_preference` reads it.
   const turn = request.userId ? createLearningTurn() : undefined;
@@ -120,6 +169,8 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     metrics: {
       ...result.metrics,
       historyMessages: history.length,
+      promptTokens: result.usage?.promptTokens ?? null,
+      contextBreakdown,
     },
   };
 }

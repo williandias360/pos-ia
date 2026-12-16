@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
   ChatTimeoutError,
   ConversationNotFoundError,
@@ -9,6 +10,7 @@ import type { LearningScheduler } from "../learning/contracts.js";
 import type { MemoryStore } from "../memory/memory-store.js";
 import { runChat } from "../services/chat-service.js";
 import type { ConversationStore } from "../store/conversation-store.js";
+import type { EventWriter, SummarizeEventCallback } from "../types/summarize-events.js";
 import {
   invalidBodyPayload,
   internalErrorPayload,
@@ -27,6 +29,10 @@ export interface ChatControllerDependencies {
   memoryStore: MemoryStore;
   learning?: LearningScheduler;
   timeoutMs?: number;
+  summarizationModel?: BaseChatModel;
+  onSummarize?: SummarizeEventCallback;
+  writeSummarizeEvent?: EventWriter;
+  env?: NodeJS.ProcessEnv;
 }
 
 export type ChatErrorCode =
@@ -87,6 +93,10 @@ export function createChatController(dependencies: ChatControllerDependencies) {
         learning: dependencies.learning,
         request: parsed.data,
         timeoutMs: dependencies.timeoutMs,
+        summarizationModel: dependencies.summarizationModel,
+        onSummarize: dependencies.onSummarize,
+        writeSummarizeEvent: dependencies.writeSummarizeEvent,
+        env: dependencies.env,
       });
 
       response.status(200).json({

@@ -7,6 +7,7 @@ import {
   HISTORY_WINDOW,
   type AppendMessageInput,
   type Conversation,
+  type ConversationSummary,
   type ConversationStore,
   type Message,
 } from "../../store/conversation-store.js";
@@ -19,6 +20,7 @@ export interface FakeConversationStoreOptions {
 export class FakeConversationStore implements ConversationStore {
   private readonly conversations = new Map<string, Conversation>();
   private readonly messages = new Map<string, Message[]>();
+  private readonly summaries = new Map<string, ConversationSummary>();
   private readonly idGenerator: () => string;
   private readonly now: () => string;
 
@@ -103,6 +105,50 @@ export class FakeConversationStore implements ConversationStore {
     return all.slice(-limit).map((message) => ({ ...message }));
   }
 
+  async countMessages(conversationId: string): Promise<number> {
+    if (!this.conversations.has(conversationId)) {
+      throw new ConversationNotFoundError(conversationId);
+    }
+    return (this.messages.get(conversationId) ?? []).length;
+  }
+
+  async messagesThrough(
+    conversationId: string,
+    throughSequence: number,
+    afterSequence = 0,
+  ): Promise<Message[]> {
+    if (!this.conversations.has(conversationId)) {
+      throw new ConversationNotFoundError(conversationId);
+    }
+    return (this.messages.get(conversationId) ?? [])
+      .filter((message) => message.sequence > afterSequence && message.sequence <= throughSequence)
+      .map((message) => ({ ...message }));
+  }
+
+  async getSummary(conversationId: string): Promise<ConversationSummary | null> {
+    if (!this.conversations.has(conversationId)) {
+      throw new ConversationNotFoundError(conversationId);
+    }
+    const summary = this.summaries.get(conversationId);
+    return summary ? { ...summary } : null;
+  }
+
+  async setSummary(summary: ConversationSummary): Promise<void> {
+    if (!this.conversations.has(summary.conversationId)) {
+      throw new ConversationNotFoundError(summary.conversationId);
+    }
+    this.summaries.set(summary.conversationId, { ...summary });
+  }
+
+  getConversationTotalMessages(conversationId: string): number {
+    return (this.messages.get(conversationId) ?? []).length;
+  }
+
+  getLastSummary(conversationId: string): ConversationSummary | undefined {
+    const summary = this.summaries.get(conversationId);
+    return summary ? { ...summary } : undefined;
+  }
+
   getConversation(id: string): Conversation | undefined {
     const conversation = this.conversations.get(id);
     return conversation ? { ...conversation } : undefined;
@@ -121,4 +167,19 @@ export class FakeConversationStore implements ConversationStore {
   conversationCount(): number {
     return this.conversations.size;
   }
+}
+
+export async function seedWithTurns(
+  store: FakeConversationStore,
+  turns: number,
+  extraContent: string[] = [],
+): Promise<string> {
+  const conversation = await store.create();
+  for (let turn = 0; turn < turns; turn += 1) {
+    await store.append(conversation.id, [
+      { role: "user", content: extraContent[turn * 2] ?? `pergunta ${turn + 1}` },
+      { role: "assistant", content: extraContent[turn * 2 + 1] ?? `resposta ${turn + 1}` },
+    ]);
+  }
+  return conversation.id;
 }

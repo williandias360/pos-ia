@@ -13,3 +13,8 @@ curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d
 # organizar o plantão
 curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"organize meu plantão", "userId":"u-42"}' | jq '{answer, r:.metrics.memoriesRecalled}'
  
+curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"como está o plantão?", "userId":"u-42"}' | jq -r '{promptTokens, contextBrackdown}'
+
+CID=bda37fd0-bb78-4f64-9a6a-6015971404b4
+curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"Como está o plantão?", "userId":"u-longa", "conversationId":"'"$CID"'"}' \
+| jq '.metrics.contextBreakdown'

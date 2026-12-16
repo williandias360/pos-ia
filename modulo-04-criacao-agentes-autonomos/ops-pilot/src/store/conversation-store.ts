@@ -1,6 +1,6 @@
 export type MessageRole = "user" | "assistant";
 
-export const HISTORY_WINDOW = 12;
+export const HISTORY_WINDOW = 8;
 
 export interface Conversation {
   id: string;
@@ -22,8 +22,25 @@ export interface AppendMessageInput {
   content: string;
 }
 
+export interface ConversationSummary {
+  conversationId: string;
+  text: string;
+  createdAt: string;
+  tokenEstimate: number;
+  /** Highest message sequence included in this consolidated summary. */
+  throughSequence: number;
+}
+
 export interface ConversationStore {
   create(): Promise<Conversation>;
   append(conversationId: string, messages: AppendMessageInput[]): Promise<Message[]>;
   lastMessages(conversationId: string, limit?: number): Promise<Message[]>;
+  countMessages(conversationId: string): Promise<number>;
+  messagesThrough(
+    conversationId: string,
+    throughSequence: number,
+    afterSequence?: number,
+  ): Promise<Message[]>;
+  getSummary(conversationId: string): Promise<ConversationSummary | null>;
+  setSummary(summary: ConversationSummary): Promise<void>;
 }

@@ -100,7 +100,7 @@ test("lastMessages isolates conversations", async () => {
   );
 });
 
-test("lastMessages returns the default window of 12 most recent messages in order", async () => {
+test("lastMessages returns the default window of 8 most recent messages in order", async () => {
   const store = makeStore();
   const conversation = await store.create();
   const messages = Array.from({ length: 16 }, (_, index) => ({
@@ -112,16 +112,47 @@ test("lastMessages returns the default window of 12 most recent messages in orde
 
   const history = await store.lastMessages(conversation.id);
 
-  assert.equal(HISTORY_WINDOW, 12);
-  assert.equal(history.length, 12);
+  assert.equal(HISTORY_WINDOW, 8);
+  assert.equal(history.length, 8);
   assert.deepEqual(
     history.map((message) => message.content),
-    messages.slice(-12).map((message) => message.content),
+    messages.slice(-8).map((message) => message.content),
   );
   assert.deepEqual(
     history.map((message) => message.sequence),
-    Array.from({ length: 12 }, (_, index) => index + 5),
+    Array.from({ length: 8 }, (_, index) => index + 9),
   );
+});
+
+test("summary rows persist the merge watermark and displaced message lookup is ordered", async () => {
+  const store = makeStore();
+  const conversation = await store.create();
+  await store.append(conversation.id, Array.from({ length: 12 }, (_, index) => ({
+    role: index % 2 === 0 ? "user" as const : "assistant" as const,
+    content: `m${index + 1}`,
+  })));
+
+  assert.equal(await store.countMessages(conversation.id), 12);
+  assert.deepEqual(
+    (await store.messagesThrough(conversation.id, 8)).map((message) => message.sequence),
+    [1, 2, 3, 4, 5, 6, 7, 8],
+  );
+  assert.equal(await store.getSummary(conversation.id), null);
+
+  const summary = {
+    conversationId: conversation.id,
+    text: "- Fato: checkout em observação.",
+    createdAt: "2026-12-08T12:00:00.000Z",
+    tokenEstimate: 8,
+    throughSequence: 8,
+  };
+  await store.setSummary(summary);
+  assert.deepEqual(await store.getSummary(conversation.id), summary);
+
+  await store.setSummary({ ...summary, text: "- Decisão: manter observação.", throughSequence: 8 });
+  assert.equal((await store.getSummary(conversation.id))?.throughSequence, 8);
+  assert.equal((await store.getSummary(conversation.id))?.text, "- Decisão: manter observação.");
+  store.close();
 });
 
 test("lastMessages honors a custom positive limit", async () => {

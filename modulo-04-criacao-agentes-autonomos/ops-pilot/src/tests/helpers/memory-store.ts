@@ -60,6 +60,7 @@ export interface FakeMemoryStoreOptions {
   idGenerator?: () => string;
   now?: () => string;
   recallFailure?: Error;
+  recallHandler?: (userId: string, query: string) => RecalledMemory[];
   recallLimit?: number;
   rememberFailure?: Error;
   forgetByFactFailure?: Error;
@@ -91,6 +92,7 @@ export class FakeMemoryStore implements MemoryStore {
     this.now = options.now ?? (() => new Date().toISOString());
     this.recallLimit = options.recallLimit ?? RECALL_LIMIT;
     this.recallFailure = options.recallFailure;
+    this.recallHandler = options.recallHandler;
     this.rememberFailure = options.rememberFailure;
     this.forgetByFactFailure = options.forgetByFactFailure;
     this.forgetFailure = options.forgetFailure;
