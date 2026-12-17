@@ -2,13 +2,39 @@ import type { TokenUsage } from "../context/tokens.js";
 
 export type ToolName = "list_alerts" | "open_incident" | "resolve_incident";
 
+export type GraphNode =
+  | "contexto"
+  | "roteador"
+  | "react"
+  | "planExecute"
+  | "reflect"
+  | "resposta";
+
+export type RouteName = "react" | "planExecute" | "reflect";
+
+export type RouteSource = "router" | "override" | "fallback";
+
 export type TraceEvent =
-  | { type: "thought"; content: string }
-  | { type: "action"; tool: ToolName; args: Record<string, unknown>; content?: string }
-  | { type: "observation"; content: string; tool?: ToolName }
-  | { type: "plan"; steps: string[]; content?: string }
-  | { type: "critique"; content: string }
-  | { type: "answer"; content: string };
+  | { type: "thought"; content: string; node: GraphNode }
+  | {
+      type: "action";
+      tool: ToolName;
+      args: Record<string, unknown>;
+      content?: string;
+      node: GraphNode;
+    }
+  | { type: "observation"; content: string; tool?: ToolName; node: GraphNode }
+  | { type: "plan"; steps: string[]; content?: string; node: GraphNode }
+  | { type: "critique"; content: string; node: GraphNode }
+  | {
+      type: "route";
+      route: RouteName;
+      reason: string;
+      source?: RouteSource;
+      node: "roteador";
+    }
+  | { type: "fallback"; from: string; to: string; node: GraphNode }
+  | { type: "answer"; content: string; node: GraphNode };
 
 export interface RunMetrics {
   llmCalls: number;

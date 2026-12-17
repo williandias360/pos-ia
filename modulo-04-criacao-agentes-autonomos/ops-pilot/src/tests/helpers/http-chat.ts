@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { Express } from "express";
 import type { StrategyRegistry } from "../../agents/index.js";
 import type {
+  GraphNode,
   ReasoningInput,
   ReasoningStrategy,
   RunMetrics,
@@ -26,11 +27,24 @@ export interface FakeStrategyOptions {
   usage?: TokenUsage;
 }
 
+function nodeForStrategy(name: string): GraphNode {
+  if (name.startsWith("reflect:")) {
+    return "reflect";
+  }
+
+  if (name === "plan-and-execute") {
+    return "planExecute";
+  }
+
+  return "react";
+}
+
 export function createFakeStrategy(
   name: string,
   options: FakeStrategyOptions = {},
 ): FakeStrategy {
   const calls: ReasoningInput[] = [];
+  const node = nodeForStrategy(name);
 
   return {
     name,
@@ -42,8 +56,8 @@ export function createFakeStrategy(
         ? options.answerFor(input)
         : (options.answer ?? `resposta ${name}`);
       const trace: TraceEvent[] = options.trace ?? [
-        { type: "observation", content: `evidência ${name}` },
-        { type: "answer", content: answer },
+        { type: "observation", content: `evidência ${name}`, node },
+        { type: "answer", content: answer, node },
       ];
 
       return {
@@ -120,17 +134,25 @@ export function createAgentLikeFakeRegistry(): AgentLikeFakeRegistry {
   const reflectedReact = createFakeStrategy("reflect:react", {
     answer: "resposta react",
     trace: [
-      { type: "critique", content: "resposta sustentada pelas observações" },
-      { type: "answer", content: "resposta react" },
+      {
+        type: "critique",
+        content: "resposta sustentada pelas observações",
+        node: "reflect",
+      },
+      { type: "answer", content: "resposta react", node: "reflect" },
     ],
     metrics: { llmCalls: 2, latencyMs: 1 },
   });
   const reflectedPlan = createFakeStrategy("reflect:plan-and-execute", {
     answer: "resposta plan",
     trace: [
-      { type: "plan", steps: ["investigar"] },
-      { type: "critique", content: "resposta sustentada pelas observações" },
-      { type: "answer", content: "resposta plan" },
+      { type: "plan", steps: ["investigar"], node: "reflect" },
+      {
+        type: "critique",
+        content: "resposta sustentada pelas observações",
+        node: "reflect",
+      },
+      { type: "answer", content: "resposta plan", node: "reflect" },
     ],
     metrics: { llmCalls: 2, latencyMs: 1 },
   });

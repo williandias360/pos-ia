@@ -14,6 +14,16 @@ export class ModelConfigError extends DomainError {
   }
 }
 
+export class ModelUnavailableError extends DomainError {
+  constructor(options?: { cause?: unknown }) {
+    super(
+      "MODEL_UNAVAILABLE",
+      "Nenhum modelo configurado conseguiu responder. Tente novamente mais tarde.",
+      options,
+    );
+  }
+}
+
 export class InvalidIterationLimitError extends DomainError {
   constructor(message: string) {
     super("INVALID_ITERATION_LIMIT", message);

@@ -24,7 +24,7 @@ export const chatRequestSchema = z.object({
     .string({ invalid_type_error: "strategy deve ser texto." })
     .trim()
     .min(1, "strategy não pode ser vazio.")
-    .default("react"),
+    .optional(),
   reflect: z
     .boolean({ invalid_type_error: "reflect deve ser booleano." })
     .default(false),

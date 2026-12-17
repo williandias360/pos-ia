@@ -11,6 +11,7 @@ import {
   type ReplannerInput,
   type ReplannerResult,
   type StepExecutionContext,
+  type StepExecutionResult,
   type StepExecutor,
   validatePlan,
 } from "../agents/plan-and-execute.js";
@@ -34,14 +35,14 @@ class ScriptedExecutor implements StepExecutor {
   calls: string[] = [];
   contexts: StepExecutionContext[] = [];
 
-  async execute(step: string, context: StepExecutionContext) {
+  async execute(step: string, context: StepExecutionContext): Promise<StepExecutionResult> {
     this.calls.push(step);
     this.contexts.push(context);
 
     return {
       trace: [
-        { type: "action" as const, tool: "list_alerts" as const, args: { status: "firing" } },
-        { type: "observation" as const, content: `observação de ${step}` },
+        { type: "action" as const, tool: "list_alerts" as const, args: { status: "firing" }, node: "react" },
+        { type: "observation" as const, content: `observação de ${step}`, node: "react" },
       ],
       observation: `observação de ${step}`,
     };

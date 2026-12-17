@@ -34,6 +34,7 @@ export interface AppDependencies {
   learning?: LearningScheduler;
   timeoutMs?: number;
   summarizationModel?: BaseChatModel;
+  routerLlm?: BaseChatModel;
   onSummarize?: SummarizeEventCallback;
   writeSummarizeEvent?: EventWriter;
   env?: NodeJS.ProcessEnv;
@@ -58,6 +59,7 @@ export function createApp(dependencies: AppDependencies): Express {
       learning: dependencies.learning,
       timeoutMs,
       summarizationModel: dependencies.summarizationModel,
+      routerLlm: dependencies.routerLlm,
       onSummarize: dependencies.onSummarize,
       writeSummarizeEvent: dependencies.writeSummarizeEvent,
       env: dependencies.env,
@@ -138,6 +140,7 @@ export async function startServer(): Promise<void> {
     memoryStore,
     learning,
     summarizationModel: llm,
+    routerLlm: llm,
   });
 
   await new Promise<void>((resolve, reject) => {

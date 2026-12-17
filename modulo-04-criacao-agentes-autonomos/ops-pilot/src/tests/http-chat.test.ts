@@ -44,7 +44,7 @@ function validationIssues(
   return issues;
 }
 
-test("POST /chat uses react by default and returns answer, trace and metrics", async () => {
+test("POST /chat falls back to react without router and returns answer, trace and metrics", async () => {
   const registry = createAgentLikeFakeRegistry();
 
   await withServer(registry, async (server) => {
@@ -61,6 +61,7 @@ test("POST /chat uses react by default and returns answer, trace and metrics", a
     assert.deepEqual(response.body.metrics, {
       llmCalls: 1,
       latencyMs: 0,
+      modelUsed: null,
       historyMessages: 0,
       promptTokens: null,
       contextBreakdown: {
@@ -72,10 +73,22 @@ test("POST /chat uses react by default and returns answer, trace and metrics", a
       },
     });
 
-    const trace = response.body.trace as Array<{ type: string }>;
+    const trace = response.body.trace as Array<{
+      type: string;
+      node: string;
+      source?: string;
+      route?: string;
+    }>;
     assert.ok(Array.isArray(trace));
-    assert.equal(trace[0]?.type, "observation");
+    assert.equal(trace[0]?.type, "route");
+    assert.equal(trace[0]?.route, "react");
+    assert.equal(trace[0]?.source, "fallback");
+    assert.equal(trace[0]?.node, "roteador");
+    assert.equal(trace[1]?.type, "observation");
+    assert.equal(trace[1]?.node, "react");
     assert.equal(trace.at(-1)?.type, "answer");
+    assert.equal(trace.at(-1)?.node, "resposta");
+    assert.ok(trace.every((event) => typeof event.node === "string" && event.node.length > 0));
 
     assert.equal(registry.react.calls.length, 1);
     assert.equal(registry.react.calls[0]?.objective, "olá");
@@ -115,6 +128,7 @@ test("POST /chat applies reflection once when reflect is true", async () => {
     assert.deepEqual(response.body.metrics, {
       llmCalls: 2,
       latencyMs: 1,
+      modelUsed: null,
       historyMessages: 0,
       promptTokens: null,
       contextBreakdown: {
@@ -266,7 +280,7 @@ test("POST /chat handles concurrent requests independently", async () => {
 
       return {
         answer,
-        trace: [{ type: "answer", content: answer }],
+        trace: [{ type: "answer", content: answer, node: "react" }],
         metrics: { llmCalls: 1, latencyMs: 0 },
       };
     },

@@ -105,14 +105,15 @@ export function createReactStrategy(options: ReactStrategyOptions): ReasoningStr
         limitReached = true;
       }
 
-      const trace: TraceEvent[] = messagesToTrace(messages).filter(
+      const converted = messagesToTrace(messages, "react");
+      const trace: TraceEvent[] = converted.filter(
         (event) => event.type !== "answer",
       );
       const answer = limitReached
         ? `Limite de iterações (${maxIterations}) atingido antes de uma resposta final.`
-        : finalAnswer(messagesToTrace(messages)) ?? "Sem resposta final do modelo.";
+        : finalAnswer(converted) ?? "Sem resposta final do modelo.";
 
-      trace.push({ type: "answer", content: answer });
+      trace.push({ type: "answer", content: answer, node: "react" });
 
       return {
         answer,

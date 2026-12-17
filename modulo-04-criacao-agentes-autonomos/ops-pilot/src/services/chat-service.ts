@@ -1,11 +1,8 @@
-import { ChatTimeoutError } from "../agents/errors.js";
-import { selectStrategy, type StrategyRegistry } from "../agents/index.js";
+import { ChatTimeoutError, UnknownStrategyError } from "../agents/errors.js";
+import type { StrategyRegistry } from "../agents/index.js";
 import type { RunMetrics, StrategyResult } from "../agents/strategy.js";
-import {
-  buildContext,
-  parseContextBudget,
-} from "../context/context-builder.js";
 import type { ContextBreakdown } from "../context/tokens.js";
+import { createProductionGraph } from "../graph/production-graph.js";
 import type { ChatRequest } from "../http/schemas.js";
 import { summarizeDisplacedMessages } from "./summarization-service.js";
 import type { EventWriter, SummarizeEventCallback } from "../types/summarize-events.js";
@@ -21,6 +18,7 @@ import type { ConversationStore } from "../store/conversation-store.js";
 export const DEFAULT_CHAT_TIMEOUT_MS = 180_000;
 
 export interface ChatMetrics extends RunMetrics {
+  modelUsed: string | null;
   historyMessages: number;
   /** Real prompt tokens of every model call in the turn, or `null`. */
   promptTokens: number | null;
@@ -36,6 +34,7 @@ export interface ChatRunOptions {
   learning?: LearningScheduler;
   timeoutMs?: number;
   summarizationModel?: BaseChatModel;
+  routerLlm?: BaseChatModel;
   onSummarize?: SummarizeEventCallback;
   writeSummarizeEvent?: EventWriter;
   env?: NodeJS.ProcessEnv;
@@ -82,6 +81,16 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     ? await conversationStore.lastMessages(conversation.id)
     : [];
 
+  // Validate an explicit override before recall/context/summarization, but
+  // after the conversation was loaded so an unknown conversation wins with 404.
+  if (
+    request.strategy !== undefined &&
+    request.strategy.length > 0 &&
+    !options.registry.get(request.strategy)
+  ) {
+    throw new UnknownStrategyError(request.strategy, [...options.registry.names]);
+  }
+
   let summary: Awaited<ReturnType<typeof summarizeDisplacedMessages>> = null;
   try {
     summary = await conversationStore.getSummary(conversation.id);
@@ -103,47 +112,37 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     }
   }
 
-  const strategy = selectStrategy(
-    options.registry,
-    request.strategy,
-    request.reflect,
-  );
-
   const recalled = request.userId
     ? await options.memoryStore.recall(request.userId, request.message)
     : [];
 
-  const budget = parseContextBudget(options.env ?? process.env);
-  const built = buildContext(
-    {
-      system: strategy.systemPrompt,
-      summary: summary?.text,
-      history,
-      memories: recalled.map((item) => ({
-        fact: item.memory.fact,
-        score: item.score,
-      })),
-      objective: request.message,
-    },
-    budget,
-  );
-
-  // Estimated from the assembled sections: it portrays exactly what the strategy sees.
-  const contextBreakdown = built.breakdown;
-  const objective = built.prompt;
-
   // Only turns with a userId get an isolated context; `forget_preference` reads it.
   const turn = request.userId ? createLearningTurn() : undefined;
-  const executeStrategy = () =>
+  const graph = createProductionGraph({
+    registry: options.registry,
+    ...(options.routerLlm ? { llm: options.routerLlm } : {}),
+    ...(options.env ? { env: options.env } : {}),
+  });
+  const executeGraph = () =>
     withTimeout(
-      strategy.run({ objective }),
+      graph.invoke({
+        message: request.message,
+        ...(summary?.text ? { summary: summary.text } : {}),
+        history,
+        memories: recalled.map((item) => ({
+          fact: item.memory.fact,
+          score: item.score,
+        })),
+        ...(request.strategy ? { strategy: request.strategy } : {}),
+        reflect: request.reflect,
+      }),
       options.timeoutMs ?? DEFAULT_CHAT_TIMEOUT_MS,
     );
 
   const result =
     request.userId && turn
-      ? await runWithChatTurn({ userId: request.userId, turn }, executeStrategy)
-      : await executeStrategy();
+      ? await runWithChatTurn({ userId: request.userId, turn }, executeGraph)
+      : await executeGraph();
 
   // The turn is persisted atomically only after a successful execution.
   await conversationStore.append(conversation.id, [
@@ -168,9 +167,10 @@ export async function runChat(options: ChatRunOptions): Promise<ChatRunResult> {
     conversationId: conversation.id,
     metrics: {
       ...result.metrics,
+      modelUsed: result.modelUsed,
       historyMessages: history.length,
       promptTokens: result.usage?.promptTokens ?? null,
-      contextBreakdown,
+      contextBreakdown: result.contextBreakdown,
     },
   };
 }

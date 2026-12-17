@@ -168,7 +168,7 @@ function finalizeTrace(trace: TraceEvent[], answer: string): TraceEvent[] {
     return trace;
   }
 
-  return [...trace, { type: "answer", content: answer }];
+  return [...trace, { type: "answer", content: answer, node: "reflect" }];
 }
 
 function buildReflectionInput(
@@ -237,7 +237,7 @@ export function withReflection(
         metrics = sumMetrics(metrics, verdict.metrics);
         usage = sumUsage(usage, verdict.usage);
         lastFeedback = verdict.feedback;
-        trace.push({ type: "critique", content: verdict.feedback });
+        trace.push({ type: "critique", content: verdict.feedback, node: "reflect" });
 
         if (verdict.approved) {
           approved = true;

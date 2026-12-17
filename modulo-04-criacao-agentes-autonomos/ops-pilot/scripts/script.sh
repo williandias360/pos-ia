@@ -18,3 +18,9 @@ curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d
 CID=bda37fd0-bb78-4f64-9a6a-6015971404b4
 curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"Como está o plantão?", "userId":"u-longa", "conversationId":"'"$CID"'"}' \
 | jq '.metrics.contextBreakdown'
+
+curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"Quantos alertas críticos?", "userId":"u-42"}' \
+| jq '.metrics|{route,routeReason}'
+
+curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"monte o plano de resposta ao incidente do checkout, em ordem", "userId":"u-42"}' \
+| jq '.trace[0] | {type, node, route, reason, source}'

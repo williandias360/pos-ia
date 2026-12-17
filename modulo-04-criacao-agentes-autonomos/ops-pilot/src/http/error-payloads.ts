@@ -1,4 +1,5 @@
 import type { ValidationIssue } from "./schemas.js";
+import type { ModelUnavailableError } from "../agents/errors.js";
 
 export interface InvalidBodyPayload {
   code: "INVALID_BODY";
@@ -8,6 +9,11 @@ export interface InvalidBodyPayload {
 
 export interface InternalErrorPayload {
   code: "INTERNAL_ERROR";
+  message: string;
+}
+
+export interface ModelUnavailablePayload {
+  code: "MODEL_UNAVAILABLE";
   message: string;
 }
 
@@ -45,6 +51,15 @@ export function internalErrorPayload(): InternalErrorPayload {
   return {
     code: "INTERNAL_ERROR",
     message: "Erro interno ao processar a requisição.",
+  };
+}
+
+export function modelUnavailablePayload(
+  error: ModelUnavailableError,
+): ModelUnavailablePayload {
+  return {
+    code: "MODEL_UNAVAILABLE",
+    message: error.message,
   };
 }
 

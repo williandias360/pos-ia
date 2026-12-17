@@ -41,10 +41,10 @@ function answerOf(trace: TraceEvent[]): string {
 
 function baseTrace(answer: string, observation = "3 alertas em disparo"): TraceEvent[] {
   return [
-    { type: "thought", content: "vou consultar os alertas" },
-    { type: "action", tool: "list_alerts", args: { status: "firing" } },
-    { type: "observation", tool: "list_alerts", content: observation },
-    { type: "answer", content: answer },
+    { type: "thought", content: "vou consultar os alertas", node: "react" },
+    { type: "action", tool: "list_alerts", args: { status: "firing" }, node: "react" },
+    { type: "observation", tool: "list_alerts", content: observation, node: "react" },
+    { type: "answer", content: answer, node: "react" },
   ];
 }
 
@@ -149,8 +149,9 @@ test("reflection approves the first answer without regenerating", async () => {
     feedback: "sustentada pelas observações",
   });
   assert.deepEqual(result.metrics, { llmCalls: 3, latencyMs: 8 });
-  assert.equal(result.trace.at(-1)?.type, "answer");
-  assert.equal(result.trace.at(-1)?.content, "resposta base");
+  const last = result.trace.at(-1);
+  assert.equal(last?.type, "answer");
+  assert.equal(last?.type === "answer" ? last.content : undefined, "resposta base");
 });
 
 test("reflection regenerates with feedback and stops on approval", async () => {
@@ -385,8 +386,8 @@ test("reflection over plan-and-execute preserves the plan trace", async () => {
     async execute(step) {
       return {
         trace: [
-          { type: "action", tool: "list_alerts", args: { status: "firing" } },
-          { type: "observation", tool: "list_alerts", content: `observação de ${step}` },
+          { type: "action", tool: "list_alerts", args: { status: "firing" }, node: "react" },
+          { type: "observation", tool: "list_alerts", content: `observação de ${step}`, node: "react" },
         ],
         observation: `observação de ${step}`,
       };

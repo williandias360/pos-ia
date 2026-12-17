@@ -101,7 +101,7 @@ test("memory stays isolated between userIds over HTTP", async () => {
     async run(input) {
       return {
         answer: `eco: ${input.objective}`,
-        trace: [{ type: "answer", content: "eco" }],
+        trace: [{ type: "answer", content: "eco", node: "react" }],
         metrics: { llmCalls: 1, latencyMs: 0 },
       };
     },

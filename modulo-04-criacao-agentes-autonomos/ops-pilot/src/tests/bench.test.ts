@@ -295,7 +295,7 @@ const fakeStrategyFactory = ({
 
     return {
       answer: "ok",
-      trace: [{ type: "answer", content: "ok" }],
+      trace: [{ type: "answer", content: "ok", node: "react" }],
       metrics: { llmCalls: 1, latencyMs: 1 },
     };
   },
@@ -360,7 +360,7 @@ test("runBench marks a run as failed when the store state is wrong", async () =>
 
         return {
           answer: "abri um incidente",
-          trace: [{ type: "answer", content: "abri um incidente" }],
+          trace: [{ type: "answer", content: "abri um incidente", node: "react" }],
           metrics: { llmCalls: 1, latencyMs: 1 },
         };
       },
@@ -388,7 +388,7 @@ test("runBench forwards the no-replanner flag to the strategy factory", async ()
         async run() {
           return {
             answer: "ok",
-            trace: [{ type: "answer", content: "ok" }],
+            trace: [{ type: "answer", content: "ok", node: "react" }],
             metrics: { llmCalls: 1, latencyMs: 1 },
           };
         },

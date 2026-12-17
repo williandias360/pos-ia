@@ -35,8 +35,8 @@ function fakeStrategy(
       const result: StrategyResult = {
         answer,
         trace: [
-          { type: "thought", content: `pensando em ${name}` },
-          { type: "answer", content: answer },
+          { type: "thought", content: `pensando em ${name}`, node: "react" },
+          { type: "answer", content: answer, node: "react" },
         ],
         metrics: { llmCalls: 2, latencyMs: 10 },
       };
@@ -95,7 +95,7 @@ test("runArena formats answer, trace and metrics per section", async () => {
 
   assert.match(output, /^=== react ===/);
   assert.match(output, /Resposta:\nTrês alertas em disparo\./);
-  assert.match(output, /Trace:\n1\. thought: pensando em react\n2\. answer:/);
+  assert.match(output, /Trace:\n1\. \[react\] thought: pensando em react\n2\. \[react\] answer:/);
   assert.match(output, /Métricas:\n- chamadas de LLM: 2\n- latência: 10 ms/);
 });
 
@@ -167,9 +167,9 @@ test("runArena shows critique events and summed metrics for reflected strategies
         return {
           answer: "Resposta revisada.",
           trace: [
-            { type: "observation", tool: "list_alerts", content: "3 alertas em disparo" },
-            { type: "critique", content: "faltou citar o alerta crítico" },
-            { type: "answer", content: "Resposta revisada." },
+            { type: "observation", tool: "list_alerts", content: "3 alertas em disparo", node: "react" },
+            { type: "critique", content: "faltou citar o alerta crítico", node: "react" },
+            { type: "answer", content: "Resposta revisada.", node: "react" },
           ],
           metrics: { llmCalls: 4, latencyMs: 20 },
           reflection: { attempts: 1, approved: true, exhausted: false, feedback: "ok" },

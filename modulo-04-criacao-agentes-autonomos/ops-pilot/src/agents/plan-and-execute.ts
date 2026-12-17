@@ -213,12 +213,12 @@ function createReactStepExecutor(
         { messages: [new HumanMessage(prompt)] },
         { ...config, recursionLimit: STEP_EXECUTOR_RECURSION_LIMIT },
       );
-      const stepTrace = messagesToTrace(result.messages);
+      const stepTrace = messagesToTrace(result.messages, "planExecute");
       const observation =
         [...stepTrace].reverse().find((event) => event.type === "answer")?.content ??
         "Passo concluído sem resposta textual.";
       const trace: TraceEvent[] = stepTrace.filter((event) => event.type !== "answer");
-      trace.push({ type: "observation", content: observation });
+      trace.push({ type: "observation", content: observation, node: "planExecute" });
 
       return { trace, observation };
     },
@@ -289,7 +289,7 @@ export function buildPlanAndExecuteGraph(dependencies: PlanAndExecuteGraphDepend
     return {
       plan: steps,
       remainingSteps: steps,
-      trace: [{ type: "plan" as const, steps }],
+      trace: [{ type: "plan" as const, steps, node: "planExecute" as const }],
     };
   };
 
@@ -361,17 +361,19 @@ export function buildPlanAndExecuteGraph(dependencies: PlanAndExecuteGraphDepend
         : result.answer?.trim() || buildCompletionAnswer(state)
       : "";
 
-    const trace: TraceEvent[] = [{ type: "critique", content: result.critique }];
+    const trace: TraceEvent[] = [
+      { type: "critique", content: result.critique, node: "planExecute" },
+    ];
 
     if (
       result.decision === "adjust" &&
       JSON.stringify(remainingSteps) !== JSON.stringify(state.remainingSteps)
     ) {
-      trace.push({ type: "plan", steps: remainingSteps });
+      trace.push({ type: "plan", steps: remainingSteps, node: "planExecute" });
     }
 
     if (finished) {
-      trace.push({ type: "answer", content: answer });
+      trace.push({ type: "answer", content: answer, node: "planExecute" });
     }
 
     return { remainingSteps, finished, answer, trace };
@@ -445,7 +447,7 @@ export function createPlanAndExecuteStrategy(
       let trace = result.trace;
       const answer = result.answer?.trim() || buildCompletionAnswer(result);
       if (!trace.some((event) => event.type === "answer")) {
-        trace = [...trace, { type: "answer", content: answer }];
+        trace = [...trace, { type: "answer", content: answer, node: "planExecute" }];
       }
 
       return {

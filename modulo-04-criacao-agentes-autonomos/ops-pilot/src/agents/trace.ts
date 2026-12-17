@@ -3,7 +3,7 @@ import {
   type BaseMessage,
   ToolMessage,
 } from "@langchain/core/messages";
-import type { ToolName, TraceEvent } from "./strategy.js";
+import type { GraphNode, ToolName, TraceEvent } from "./strategy.js";
 
 function contentToText(content: unknown): string {
   if (typeof content === "string") {
@@ -68,7 +68,7 @@ function indentContinuation(value: string, spaces: number): string {
   return value.replace(/\n/g, `\n${indentation}`);
 }
 
-export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
+export function messagesToTrace(messages: BaseMessage[], node: GraphNode): TraceEvent[] {
   const trace: TraceEvent[] = [];
 
   for (const message of messages) {
@@ -78,7 +78,7 @@ export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
 
       if (toolCalls.length > 0) {
         if (content.length > 0) {
-          trace.push({ type: "thought", content });
+          trace.push({ type: "thought", content, node });
         }
 
         for (const toolCall of toolCalls) {
@@ -86,6 +86,7 @@ export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
             type: "action",
             tool: toolCall.name as ToolName,
             args: toolCall.args ?? {},
+            node,
           });
         }
 
@@ -93,7 +94,7 @@ export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
       }
 
       if (content.length > 0) {
-        trace.push({ type: "answer", content });
+        trace.push({ type: "answer", content, node });
       }
 
       continue;
@@ -105,6 +106,7 @@ export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
         type: "observation",
         content: normalizeText(contentToText(message.content)),
         ...(toolName ? { tool: toolName } : {}),
+        node,
       });
     }
   }
@@ -113,23 +115,31 @@ export function messagesToTrace(messages: BaseMessage[]): TraceEvent[] {
 }
 
 function formatEvent(event: TraceEvent, index: number): string {
+  const prefix = `${index}. [${event.node}]`;
+
   switch (event.type) {
     case "thought":
-      return `${index}. thought: ${indentContinuation(normalizeText(event.content), 3)}`;
+      return `${prefix} thought: ${indentContinuation(normalizeText(event.content), 3)}`;
     case "action": {
       const content = event.content ? ` ${indentContinuation(normalizeText(event.content), 3)}` : "";
-      return `${index}. action: ${event.tool}(${stableStringify(event.args)})${content}`;
+      return `${prefix} action: ${event.tool}(${stableStringify(event.args)})${content}`;
     }
     case "observation": {
       const tool = event.tool ? ` [${event.tool}]` : "";
-      return `${index}. observation${tool}: ${indentContinuation(normalizeText(event.content), 3)}`;
+      return `${prefix} observation${tool}: ${indentContinuation(normalizeText(event.content), 3)}`;
     }
     case "plan":
-      return `${index}. plan: ${event.steps.map((step, stepIndex) => `${stepIndex + 1}) ${step}`).join("; ")}`;
+      return `${prefix} plan: ${event.steps.map((step, stepIndex) => `${stepIndex + 1}) ${step}`).join("; ")}`;
     case "critique":
-      return `${index}. critique: ${indentContinuation(normalizeText(event.content), 3)}`;
+      return `${prefix} critique: ${indentContinuation(normalizeText(event.content), 3)}`;
+    case "route": {
+      const source = event.source ? ` (${event.source})` : "";
+      return `${prefix} route: ${event.route}${source} — ${indentContinuation(normalizeText(event.reason), 3)}`;
+    }
+    case "fallback":
+      return `${prefix} fallback: ${event.from} → ${event.to}`;
     case "answer":
-      return `${index}. answer: ${indentContinuation(normalizeText(event.content), 3)}`;
+      return `${prefix} answer: ${indentContinuation(normalizeText(event.content), 3)}`;
   }
 }
 

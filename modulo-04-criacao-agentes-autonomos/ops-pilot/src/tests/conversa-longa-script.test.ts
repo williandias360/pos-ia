@@ -85,7 +85,7 @@ async function withStub(
 function chatBody(promptTokens: number | null, conversationId = "conv-1"): string {
   return JSON.stringify({
     answer: "ok",
-    trace: [{ type: "answer", content: "ok" }],
+    trace: [{ type: "answer", content: "ok", node: "react" }],
     conversationId,
     metrics: {
       llmCalls: 1,

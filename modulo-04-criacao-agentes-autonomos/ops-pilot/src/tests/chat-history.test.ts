@@ -139,6 +139,7 @@ test("historyMessages is counted once with reflection enabled", async () => {
     assert.deepEqual(metrics(response.body), {
       llmCalls: 2,
       latencyMs: 1,
+      modelUsed: null,
       historyMessages: 4,
       promptTokens: null,
       contextBreakdown: {

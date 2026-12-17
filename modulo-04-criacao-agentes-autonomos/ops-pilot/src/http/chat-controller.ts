@@ -3,6 +3,7 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import {
   ChatTimeoutError,
   ConversationNotFoundError,
+  ModelUnavailableError,
   UnknownStrategyError,
 } from "../agents/errors.js";
 import type { StrategyRegistry } from "../agents/index.js";
@@ -14,6 +15,7 @@ import type { EventWriter, SummarizeEventCallback } from "../types/summarize-eve
 import {
   invalidBodyPayload,
   internalErrorPayload,
+  modelUnavailablePayload,
 } from "./error-payloads.js";
 import {
   chatRequestSchema,
@@ -30,6 +32,7 @@ export interface ChatControllerDependencies {
   learning?: LearningScheduler;
   timeoutMs?: number;
   summarizationModel?: BaseChatModel;
+  routerLlm?: BaseChatModel;
   onSummarize?: SummarizeEventCallback;
   writeSummarizeEvent?: EventWriter;
   env?: NodeJS.ProcessEnv;
@@ -40,6 +43,7 @@ export type ChatErrorCode =
   | "CONVERSATION_NOT_FOUND"
   | "UNKNOWN_STRATEGY"
   | "CHAT_TIMEOUT"
+  | "MODEL_UNAVAILABLE"
   | "INTERNAL_ERROR";
 
 export interface ChatErrorPayload {
@@ -94,6 +98,7 @@ export function createChatController(dependencies: ChatControllerDependencies) {
         request: parsed.data,
         timeoutMs: dependencies.timeoutMs,
         summarizationModel: dependencies.summarizationModel,
+        routerLlm: dependencies.routerLlm,
         onSummarize: dependencies.onSummarize,
         writeSummarizeEvent: dependencies.writeSummarizeEvent,
         env: dependencies.env,
@@ -115,6 +120,11 @@ export function createChatController(dependencies: ChatControllerDependencies) {
         response
           .status(422)
           .json(unknownStrategyPayload(error, dependencies.registry));
+        return;
+      }
+
+      if (error instanceof ModelUnavailableError) {
+        response.status(503).json(modelUnavailablePayload(error));
         return;
       }
 

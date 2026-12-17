@@ -130,7 +130,7 @@ test("concurrent requests never share prompt usage", async () => {
 
         return {
           answer: `eco ${input.objective}`,
-          trace: [{ type: "answer", content: `eco ${input.objective}` }],
+          trace: [{ type: "answer", content: `eco ${input.objective}`, node: "react" }],
           metrics: { llmCalls: 1, latencyMs: 0 },
           usage: { promptTokens: input.objective === "a" ? 111 : 222 },
         };
@@ -176,7 +176,7 @@ test("strategies without usage keep the field null", async () => {
     async run() {
       return {
         answer: "sem usage",
-        trace: [{ type: "answer", content: "sem usage" }],
+        trace: [{ type: "answer", content: "sem usage", node: "react" }],
         metrics: { llmCalls: 1, latencyMs: 0 },
       };
     },

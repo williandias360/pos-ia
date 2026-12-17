@@ -186,6 +186,7 @@ test("learning does not add metrics to the response", async () => {
       "historyMessages",
       "latencyMs",
       "llmCalls",
+      "modelUsed",
       "promptTokens",
     ]);
     assert.equal(metrics.llmCalls, 1);
@@ -204,7 +205,7 @@ test("a turn that forgets a preference removes it and suppresses learning", asyn
 
       return {
         answer: "Preferência esquecida.",
-        trace: [{ type: "answer", content: "Preferência esquecida." }],
+        trace: [{ type: "answer", content: "Preferência esquecida.", node: "react" }],
         metrics: { llmCalls: 1, latencyMs: 0 },
       };
     },

@@ -12,12 +12,12 @@ function messageText(message: AIMessage): string {
  * order and repeats the last one if the script is exhausted.
  */
 export class ScriptedChatModel extends BaseChatModel {
-  private readonly responses: AIMessage[];
+  private readonly responses: Array<AIMessage | Error>;
   private index = 0;
   calls = 0;
   readonly received: BaseMessage[][] = [];
 
-  constructor(responses: AIMessage[]) {
+  constructor(responses: Array<AIMessage | Error>) {
     super({});
     if (responses.length === 0) {
       throw new Error("ScriptedChatModel requires at least one response.");
@@ -34,6 +34,11 @@ export class ScriptedChatModel extends BaseChatModel {
     const response = this.responses[Math.min(this.index, this.responses.length - 1)];
     this.index += 1;
     this.calls += 1;
+
+    if (response instanceof Error) {
+      throw response;
+    }
+
     const usage = response.usage_metadata;
 
     return {
