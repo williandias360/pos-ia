@@ -62,6 +62,7 @@ test("POST /chat injects recalled memories into the prompt for a userId", async 
         "answer",
         "conversationId",
         "metrics",
+        "requestId",
         "trace",
       ]);
 

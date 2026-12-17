@@ -206,12 +206,12 @@ export interface ChatHttpResponse {
 export async function postChat(
   baseUrl: string,
   body: unknown,
-  options: { raw?: boolean } = {},
+  options: { raw?: boolean; headers?: Record<string, string> } = {},
 ): Promise<ChatHttpResponse> {
   const payload = options.raw ? String(body) : JSON.stringify(body);
   const response = await fetch(`${baseUrl}/chat`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...options.headers },
     body: payload,
   });
 

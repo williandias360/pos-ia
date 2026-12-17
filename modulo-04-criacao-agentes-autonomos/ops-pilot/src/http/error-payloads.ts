@@ -17,6 +17,12 @@ export interface ModelUnavailablePayload {
   message: string;
 }
 
+export interface InvalidQueryPayload {
+  code: "INVALID_QUERY";
+  message: string;
+  issues: ValidationIssue[];
+}
+
 export interface InvalidMemoryInputPayload {
   code: "INVALID_MEMORY_INPUT";
   message: string;
@@ -51,6 +57,16 @@ export function internalErrorPayload(): InternalErrorPayload {
   return {
     code: "INTERNAL_ERROR",
     message: "Erro interno ao processar a requisição.",
+  };
+}
+
+export function invalidQueryPayload(
+  issues: ValidationIssue[],
+): InvalidQueryPayload {
+  return {
+    code: "INVALID_QUERY",
+    message: "Parâmetros de consulta inválidos.",
+    issues,
   };
 }
 

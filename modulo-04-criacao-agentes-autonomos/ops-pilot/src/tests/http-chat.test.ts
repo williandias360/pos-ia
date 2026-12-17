@@ -55,6 +55,7 @@ test("POST /chat falls back to react without router and returns answer, trace an
       "answer",
       "conversationId",
       "metrics",
+      "requestId",
       "trace",
     ]);
     assert.equal(response.body.answer, "resposta react");

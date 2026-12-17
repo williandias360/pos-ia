@@ -66,6 +66,7 @@ test("successful turn with userId schedules learning once after the response", a
       "answer",
       "conversationId",
       "metrics",
+      "requestId",
       "trace",
     ]);
     assert.deepEqual(learning.scheduled, [
@@ -165,6 +166,7 @@ test("a throwing scheduler never breaks the 200 response", async () => {
         "answer",
         "conversationId",
         "metrics",
+        "requestId",
         "trace",
       ]);
     },

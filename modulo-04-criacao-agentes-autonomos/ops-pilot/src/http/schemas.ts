@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const MAX_CHAT_MESSAGE_LENGTH = 4000;
 export const MAX_USER_ID_LENGTH = 200;
+export const MAX_REQUEST_ID_LENGTH = 128;
+export const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export const chatRequestSchema = z.object({
   message: z
@@ -37,6 +39,19 @@ export const chatRequestSchema = z.object({
       `userId deve ter no máximo ${MAX_USER_ID_LENGTH} caracteres.`,
     )
     .optional(),
+  requestId: z
+    .string({ invalid_type_error: "requestId deve ser texto." })
+    .trim()
+    .min(1, "requestId não pode ser vazio.")
+    .max(
+      MAX_REQUEST_ID_LENGTH,
+      `requestId deve ter no máximo ${MAX_REQUEST_ID_LENGTH} caracteres.`,
+    )
+    .regex(
+      REQUEST_ID_PATTERN,
+      "requestId deve conter apenas letras, dígitos, hífens e underscores.",
+    )
+    .optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
@@ -66,4 +81,47 @@ export function payloadTooLargeIssue(): ValidationIssue {
     message: "Corpo da requisição excede o tamanho máximo.",
     code: "payload_too_large",
   };
+}
+
+export const requestIdParamSchema = z
+  .string({ invalid_type_error: "requestId deve ser texto." })
+  .trim()
+  .min(1, "requestId não pode ser vazio.")
+  .max(MAX_REQUEST_ID_LENGTH, `requestId deve ter no máximo ${MAX_REQUEST_ID_LENGTH} caracteres.`)
+  .regex(
+    REQUEST_ID_PATTERN,
+    "requestId deve conter apenas letras, dígitos, hífens e underscores.",
+  );
+
+export type RequestIdParam = z.infer<typeof requestIdParamSchema>;
+
+export const MAX_STATS_WINDOW_HOURS = 24 * 365;
+
+export const statsQuerySchema = z.object({
+  since: z.coerce
+    .number({ invalid_type_error: "since deve ser um número." })
+    .int("since deve ser um inteiro.")
+    .positive("since deve ser maior que zero.")
+    .max(
+      MAX_STATS_WINDOW_HOURS,
+      `since deve ser no máximo ${MAX_STATS_WINDOW_HOURS} horas.`,
+    )
+    .default(24),
+});
+
+export type StatsQuery = z.infer<typeof statsQuerySchema>;
+
+export function validateRequestIdParam(
+  value: unknown,
+): { ok: true; requestId: string } | { ok: false; issue: ValidationIssue } {
+  const parsed = requestIdParamSchema.safeParse(value);
+
+  if (!parsed.success) {
+    return {
+      ok: false,
+      issue: toValidationIssues(parsed.error)[0],
+    };
+  }
+
+  return { ok: true, requestId: parsed.data };
 }

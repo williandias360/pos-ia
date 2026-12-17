@@ -24,3 +24,11 @@ curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d
 
 curl -s http://localhost:3000/chat -X POST -H 'Content-Type:application/json' -d '{"message":"monte o plano de resposta ao incidente do checkout, em ordem", "userId":"u-42"}' \
 | jq '.trace[0] | {type, node, route, reason, source}'
+
+RID=$(curl -s http://localhost:3000/chat -X POST \
+-H 'Content-Type:application/json' \
+-d '{"message":"resolva o incidente mais antigo", "userId": "u-42"}' | jq -r '.requestId')
+
+curl -s http://localhost:3000/requests/$RID | jq '.'
+
+curl -s http://localhost:3000/stats?since=24h | jq '.'

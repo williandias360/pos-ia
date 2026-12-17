@@ -18,12 +18,15 @@ import {
   createSqliteConversationStore,
   createSqliteOpsStore,
 } from "../store/sqlite-runtime.js";
+import { SqliteTraceStore } from "../store/sqlite-trace-store.js";
 import { createChatController } from "./chat-controller.js";
 import {
   invalidBodyPayload,
   internalErrorPayload,
 } from "./error-payloads.js";
 import { createMemoryController } from "./memory-controller.js";
+import { createRequestsController } from "./requests-controller.js";
+import { createStatsController } from "./stats-controller.js";
 import { createSummaryController } from "./summary-controller.js";
 import { invalidJsonIssue, payloadTooLargeIssue } from "./schemas.js";
 
@@ -38,6 +41,8 @@ export interface AppDependencies {
   onSummarize?: SummarizeEventCallback;
   writeSummarizeEvent?: EventWriter;
   env?: NodeJS.ProcessEnv;
+  traceStore?: SqliteTraceStore;
+  now?: () => Date;
 }
 
 export function createApp(dependencies: AppDependencies): Express {
@@ -47,6 +52,7 @@ export function createApp(dependencies: AppDependencies): Express {
     memoryStore: dependencies.memoryStore,
   });
   const memoryController = createMemoryController({ memoryService });
+  const traceStore = dependencies.traceStore;
 
   app.disable("x-powered-by");
   app.use(express.json());
@@ -63,6 +69,7 @@ export function createApp(dependencies: AppDependencies): Express {
       onSummarize: dependencies.onSummarize,
       writeSummarizeEvent: dependencies.writeSummarizeEvent,
       env: dependencies.env,
+      traceStore,
     }),
   );
   app.post("/memories", memoryController.create);
@@ -72,6 +79,21 @@ export function createApp(dependencies: AppDependencies): Express {
     "/conversations/:conversationId/summary",
     createSummaryController({ conversationStore: dependencies.conversationStore }),
   );
+
+  if (traceStore) {
+    app.get(
+      "/requests/:requestId",
+      createRequestsController({ traceStore }),
+    );
+    app.get(
+      "/stats",
+      createStatsController({
+        traceStore,
+        now: dependencies.now,
+        env: dependencies.env,
+      }),
+    );
+  }
 
   app.use(
     (error: unknown, _request: Request, response: Response, _next: NextFunction): void => {
@@ -134,6 +156,7 @@ export async function startServer(): Promise<void> {
     evaluator: createModelLearningEvaluator(llm),
     memoryStore,
   });
+  const traceStore = new SqliteTraceStore();
   const app = createApp({
     registry: createRuntimeRegistry({ llm, memoryStore }),
     conversationStore: createSqliteConversationStore(),
@@ -141,6 +164,7 @@ export async function startServer(): Promise<void> {
     learning,
     summarizationModel: llm,
     routerLlm: llm,
+    traceStore,
   });
 
   await new Promise<void>((resolve, reject) => {

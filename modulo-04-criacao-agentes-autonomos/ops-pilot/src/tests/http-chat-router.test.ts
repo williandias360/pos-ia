@@ -102,6 +102,7 @@ test("POST /chat without strategy routes through routerLlm for each valid route"
         "answer",
         "conversationId",
         "metrics",
+        "requestId",
         "trace",
       ]);
       assert.equal(response.body.answer, entry.answer);
