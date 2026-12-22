@@ -97,6 +97,16 @@ export function createCorsMiddleware(
           CORS_ALLOWED_HEADERS,
         );
         response.setHeader("Access-Control-Max-Age", CORS_MAX_AGE);
+
+        const rawPrivateNetwork =
+          request.headers["access-control-request-private-network"];
+        const privateNetwork = Array.isArray(rawPrivateNetwork)
+          ? rawPrivateNetwork[0]
+          : rawPrivateNetwork;
+
+        if (privateNetwork === "true") {
+          response.setHeader("Access-Control-Allow-Private-Network", "true");
+        }
       }
 
       response.status(204).end();

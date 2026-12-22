@@ -76,6 +76,44 @@ test("preflight de origem permitida responde 204 com cabeçalhos CORS", async ()
   });
 });
 
+test("preflight de origem permitida autoriza rede privada quando solicitado", async () => {
+  await withCorsServer(async (server) => {
+    const response = await fetch(`${server.url}/chat`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "http://localhost:5173",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Private-Network": "true",
+      },
+    });
+
+    assert.equal(response.status, 204);
+    assert.equal(
+      response.headers.get("access-control-allow-private-network"),
+      "true",
+    );
+  });
+});
+
+test("preflight de origem negada não autoriza rede privada", async () => {
+  await withCorsServer(async (server) => {
+    const response = await fetch(`${server.url}/chat`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://origem.nao-permitida.example",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Private-Network": "true",
+      },
+    });
+
+    assert.equal(response.status, 204);
+    assert.equal(
+      response.headers.get("access-control-allow-private-network"),
+      null,
+    );
+  });
+});
+
 test("preflight de origem negada responde 204 sem Access-Control-Allow-Origin", async () => {
   await withCorsServer(async (server) => {
     const response = await fetch(`${server.url}/chat`, {
