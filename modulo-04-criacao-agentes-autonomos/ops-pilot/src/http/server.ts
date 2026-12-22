@@ -21,6 +21,11 @@ import {
 import { SqliteTraceStore } from "../store/sqlite-trace-store.js";
 import { createChatController } from "./chat-controller.js";
 import {
+  CORS_ENV_VAR,
+  createCorsMiddleware,
+  parseCorsOrigins,
+} from "./cors.js";
+import {
   invalidBodyPayload,
   internalErrorPayload,
 } from "./error-payloads.js";
@@ -55,6 +60,11 @@ export function createApp(dependencies: AppDependencies): Express {
   const traceStore = dependencies.traceStore;
 
   app.disable("x-powered-by");
+  app.use(
+    createCorsMiddleware(
+      parseCorsOrigins(dependencies.env?.[CORS_ENV_VAR]),
+    ),
+  );
   app.use(express.json());
   app.post(
     "/chat",
@@ -165,6 +175,7 @@ export async function startServer(): Promise<void> {
     summarizationModel: llm,
     routerLlm: llm,
     traceStore,
+    env: process.env,
   });
 
   await new Promise<void>((resolve, reject) => {

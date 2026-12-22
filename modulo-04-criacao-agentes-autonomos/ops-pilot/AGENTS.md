@@ -18,7 +18,15 @@ npm run arena    # tsx src/arena.ts
 npm run bench    # tsx src/bench.ts
 npm run test     # node --import tsx --test "src/**/*.test.ts"
 npm run typecheck # tsc --noEmit
+
+npm run dev:web       # npm --prefix web run dev (Vite em /opspilot/)
+npm run preview:web   # npm --prefix web run preview (build de produção)
+npm run build:web     # npm --prefix web run build (vue-tsc + vite build)
+npm run test:web      # npm --prefix web run test (Vitest)
+npm run typecheck:web # npm --prefix web run typecheck (vue-tsc --noEmit)
 ```
+
+Testes do frontend ficam em `web/src/tests/**` e rodam offline com Vitest + `@vue/test-utils` + `happy-dom`.
 
 ## Convenções
 
@@ -29,6 +37,7 @@ npm run typecheck # tsc --noEmit
 - Testes ficam em `src/tests/**`; não colocar `*.test.ts` junto do código de produção.
 - Nunca commitar segredos. O `.env` é carregado apenas em runtime pelos scripts npm (`--env-file-if-exists`), nunca impresso.
 - Sempre utilizar funções puras.
+- Regras de UI para `web/**` (hierarquia, espaçamento em escala, estados vazios/erro, dark mode e acessibilidade) ficam em `web/AGENTS.md`.
 
 ## Fluxo (`/speckit.specify -> plan -> task -> implement`)
 

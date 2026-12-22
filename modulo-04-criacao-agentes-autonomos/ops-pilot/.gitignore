@@ -6,3 +6,5 @@ dist
 build/
 *.log
 data/
+coverage/
+*.tsbuildinfo

@@ -1,0 +1,76 @@
+:root {
+  color-scheme: light dark;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --font-family-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-family-mono: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5rem;
+  --line-height-tight: 1.25;
+  --line-height-base: 1.55;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --touch-target: 44px;
+  --content-width: 960px;
+
+  --color-bg: #f4f6f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef2f7;
+  --color-surface-raised: #ffffff;
+  --color-text: #16202b;
+  --color-text-muted: #4a5565;
+  --color-border: #c7d1dd;
+  --color-border-strong: #94a3b8;
+  --color-accent: #0b57d0;
+  --color-accent-hover: #0848ad;
+  --color-on-accent: #ffffff;
+  --color-danger: #b42318;
+  --color-danger-hover: #8f1b12;
+  --color-danger-surface: #fde8e7;
+  --color-success: #05603a;
+  --color-success-surface: #d9f5e5;
+  --color-warning: #8a4b00;
+  --color-warning-surface: #fff1d6;
+  --color-focus: #0b57d0;
+  --color-overlay: rgb(15 23 42 / 55%);
+  --shadow-raised: 0 10px 30px rgb(15 23 42 / 12%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #0b1220;
+    --color-surface: #141d2e;
+    --color-surface-muted: #1d2a3f;
+    --color-surface-raised: #182338;
+    --color-text: #e7edf6;
+    --color-text-muted: #b3c0d2;
+    --color-border: #3a4a63;
+    --color-border-strong: #5b6d88;
+    --color-accent: #8ab4ff;
+    --color-accent-hover: #aecbff;
+    --color-on-accent: #08111f;
+    --color-danger: #ffb4ab;
+    --color-danger-hover: #ffd2cc;
+    --color-danger-surface: #3b1d1d;
+    --color-success: #7ee2b8;
+    --color-success-surface: #123126;
+    --color-warning: #ffd18a;
+    --color-warning-surface: #3a2a12;
+    --color-focus: #aecbff;
+    --color-overlay: rgb(2 6 23 / 72%);
+    --shadow-raised: 0 10px 30px rgb(0 0 0 / 45%);
+  }
+}

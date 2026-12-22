@@ -8,6 +8,11 @@
     "bench": "node --env-file-if-exists=.env --import tsx src/bench.ts",
     "seed": "node --env-file-if-exists=.env --import tsx src/scripts/seed.ts",
     "mcp": "node --env-file-if-exists=.env --import tsx src/mcp/server.ts",
+    "dev:web": "npm --prefix web run dev",
+    "preview:web": "npm --prefix web run preview",
+    "build:web": "npm --prefix web run build",
+    "test:web": "npm --prefix web run test",
+    "typecheck:web": "npm --prefix web run typecheck",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
