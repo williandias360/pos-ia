@@ -71,7 +71,7 @@ describe("scripts reais usados pelo deploy e pela documentação", () => {
   });
 });
 
-const deployWorkflowPath = ".github/workflows/deploy-web.yml";
+const deployWorkflowPath = ".github/workflows/deploy.yml";
 
 function readDeployWorkflow(): string {
   return readRepoFile(deployWorkflowPath);
@@ -84,11 +84,7 @@ describe("workflow de deploy no GitHub Pages", () => {
     assert.match(workflow, /^on:\s*$/m);
     assert.match(workflow, /^ {2}push:\s*$/m);
     assert.match(workflow, /^ {4}branches:\s*\[\s*main\s*\]\s*$/m);
-    assert.match(
-      workflow,
-      /"modulo-04-criacao-agentes-autonomos\/ops-pilot\/web\/\*\*"/,
-    );
-    assert.match(workflow, /"\.github\/workflows\/deploy-web\.yml"/);
+    assert.doesNotMatch(workflow, /^ {4}paths:\s*$/m);
     assert.match(workflow, /^ {2}workflow_dispatch:\s*$/m);
     assert.doesNotMatch(workflow, /\bpull_request\s*:/);
   });
@@ -96,10 +92,9 @@ describe("workflow de deploy no GitHub Pages", () => {
   test("permissões mínimas e ausência de segredos", () => {
     const workflow = readDeployWorkflow();
 
-    assert.match(workflow, /^permissions:\n {2}contents: read\s*$/m);
     assert.match(
       workflow,
-      /^ {4}permissions:\n {6}contents: read\n {6}pages: write\n {6}id-token: write\s*$/m,
+      /^permissions:\n {2}contents: read\n {2}pages: write\n {2}id-token: write\s*$/m,
     );
 
     const writePermissions = [
@@ -125,9 +120,9 @@ describe("workflow de deploy no GitHub Pages", () => {
 
     assert.match(
       workflow,
-      /^env:\n {2}PROJECT_DIR: modulo-04-criacao-agentes-autonomos\/ops-pilot\s*$/m,
+      /^env:\n {2}WEB_DIR: modulo-04-criacao-agentes-autonomos\/ops-pilot\/web\s*$/m,
     );
-    assert.match(workflow, /working-directory:\s*\$\{\{\s*env\.PROJECT_DIR\s*\}\}/);
+    assert.match(workflow, /working-directory:\s*\$\{\{\s*env\.WEB_DIR\s*\}\}/);
     assert.match(workflow, /uses:\s*actions\/checkout@v7/);
     assert.match(workflow, /persist-credentials:\s*false/);
     assert.match(workflow, /uses:\s*actions\/setup-node@v7/);
@@ -135,9 +130,13 @@ describe("workflow de deploy no GitHub Pages", () => {
     assert.match(workflow, /cache:\s*npm/);
     assert.match(
       workflow,
-      /cache-dependency-path:\s*\$\{\{\s*env\.PROJECT_DIR\s*\}\}\/web\/package-lock\.json/,
+      /cache-dependency-path:\s*\$\{\{\s*env\.WEB_DIR\s*\}\}\/package-lock\.json/,
     );
-    assert.match(workflow, /npm --prefix web ci --no-audit --no-fund/);
+    assert.match(workflow, /^ {8}run:\s*npm ci\s*$/m);
+    assert.match(
+      workflow,
+      /^ {8}run:\s*npm run build -- --base="\/\$\{GITHUB_REPOSITORY#\*\/\}\/opspilot\/" --outDir dist\/opspilot\s*$/m,
+    );
     assert.match(workflow, /uses:\s*actions\/upload-pages-artifact@v5/);
   });
 
@@ -151,10 +150,6 @@ describe("workflow de deploy no GitHub Pages", () => {
     );
     assert.match(workflow, /uses:\s*actions\/deploy-pages@v5/);
     assert.match(workflow, /id:\s*deployment/);
-    assert.match(
-      workflow,
-      /npm --prefix web run build -- --base="\/\$\{GITHUB_REPOSITORY#\*\/\}\/opspilot\/"/,
-    );
   });
 });
 
@@ -214,7 +209,8 @@ describe("README do projeto", () => {
   test("documenta Pages, permissões, gatilhos e URL publicada", () => {
     const readme = readReadme();
 
-    assert.ok(readme.includes(".github/workflows/deploy-web.yml"));
+    assert.ok(readme.includes(".github/workflows/deploy.yml"));
+    assert.ok(!readme.includes(".github/workflows/deploy-web.yml"));
     assert.ok(readme.includes("workflow_dispatch"));
     assert.match(readme, /GitHub Actions/);
     assert.match(readme, /Settings\s*→\s*Pages|Settings\s*->\s*Pages/);
@@ -265,13 +261,20 @@ describe("README do projeto", () => {
 });
 
 describe("base do Pages e conteúdo do artefato", () => {
-  test("build do workflow aplica a base do repositório com /opspilot/", () => {
+  test("vite.config.ts preserva a base local /opspilot/", () => {
+    const viteConfig = readProjectFile("web/vite.config.ts");
+
+    assert.match(viteConfig, /base:\s*["']\/opspilot\/["']/);
+  });
+
+  test("build do Pages publica em /<repo>/opspilot/", () => {
     const workflow = readDeployWorkflow();
 
     assert.match(
       workflow,
-      /npm --prefix web run build -- --base="\/\$\{GITHUB_REPOSITORY#\*\/\}\/opspilot\/"/,
+      /--base="\/\$\{GITHUB_REPOSITORY#\*\/\}\/opspilot\/"/,
     );
+    assert.match(workflow, /--outDir\s+dist\/opspilot/);
   });
 
   test("artefato é limitado a web/dist e não inclui arquivos ocultos", () => {
@@ -279,7 +282,7 @@ describe("base do Pages e conteúdo do artefato", () => {
 
     assert.match(
       workflow,
-      /uses:\s*actions\/upload-pages-artifact@v5\n\s+with:\n\s+path:\s*\$\{\{\s*env\.PROJECT_DIR\s*\}\}\/web\/dist\s*$/m,
+      /uses:\s*actions\/upload-pages-artifact@v5\n\s+with:\n\s+path:\s*\$\{\{\s*env\.WEB_DIR\s*\}\}\/dist\s*$/m,
     );
     assert.doesNotMatch(workflow, /include-hidden-files:\s*true/);
     assert.doesNotMatch(workflow, /node_modules/);

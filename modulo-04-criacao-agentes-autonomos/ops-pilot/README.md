@@ -2,7 +2,7 @@
 
 ## Visão geral
 
-OpsPilot é um copiloto de plantão para gerenciar alertas e incidentes de produção. O backend expõe a API de chat e o frontend em `web/` (Vue 3 + Vite + TypeScript) entrega a war room publicada sob o caminho `/opspilot/`.
+OpsPilot é um copiloto de plantão para gerenciar alertas e incidentes de produção. O backend expõe a API de chat e o frontend em `web/` (Vue 3 + Vite + TypeScript) entrega a war room em desenvolvimento local sob `/opspilot/` e no GitHub Pages sob `/<repo>/opspilot/`.
 
 ## Pré-requisitos
 
@@ -79,7 +79,7 @@ npm run build:web
 
 ## Deploy no GitHub Pages
 
-O deploy é feito pelo workflow `.github/workflows/deploy-web.yml`, versionado na raiz do repositório Git. Ele compila o frontend em `web/`, envia somente `web/dist` com `actions/upload-pages-artifact` e publica com `actions/deploy-pages` no ambiente `github-pages`.
+O deploy é feito pelo workflow `.github/workflows/deploy.yml`, versionado na raiz do repositório Git. Ele compila o frontend em `web/`, envia somente `web/dist` com `actions/upload-pages-artifact` e publica com `actions/deploy-pages` no ambiente `github-pages`.
 
 ### Habilitar o Pages
 
@@ -87,7 +87,7 @@ No repositório do GitHub, acesse **Settings → Pages** e configure **Build and
 
 ### Gatilhos
 
-- **Push na `main`**: dispara automaticamente quando há mudanças em `modulo-04-criacao-agentes-autonomos/ops-pilot/web/**` ou no próprio workflow.
+- **Push na `main`**: dispara automaticamente a cada push na branch principal.
 - **Manual (`workflow_dispatch`)**: em **Actions → Deploy web to GitHub Pages → Run workflow**, selecionando a branch `main`.
 
 Pull requests e forks não publicam no Pages principal.
@@ -102,7 +102,7 @@ O workflow usa permissões mínimas:
 
 O job de deploy usa o ambiente `github-pages` e o grupo de concorrência `pages` com `cancel-in-progress: false`, evitando publicações simultâneas sem interromper um deployment em andamento. Nenhum segredo, token pessoal ou chave de API é usado no workflow.
 
-O artefato publicado contém apenas os arquivos estáticos gerados em `web/dist` (`index.html` e `assets/`), sem `node_modules`, código-fonte não compilado, testes ou arquivos de ambiente.
+O artefato publicado contém apenas os arquivos estáticos gerados em `web/dist` (`opspilot/index.html` e `opspilot/assets/`), sem `node_modules`, código-fonte não compilado, testes ou arquivos de ambiente.
 
 ### URL publicada e caminho base
 
@@ -118,7 +118,9 @@ Neste repositório, a URL publicada esperada é:
 https://williandias360.github.io/pos-ia/opspilot/
 ```
 
-O ambiente local e o preview usam o caminho base `/opspilot/` (definido em `web/vite.config.ts`). No build do workflow, o caminho base é ajustado para `/<repo>/opspilot/` via `--base`, para que os assets resolvam corretamente no GitHub Pages de projeto. Se o repositório usar um domínio customizado, ajuste o build do workflow para usar novamente a base `/opspilot/`.
+O ambiente local e o preview usam o caminho base `/opspilot/` definido em `web/vite.config.ts`. No build do workflow, a base é ajustada para `/<repo>/opspilot/` via `--base` e a saída é gerada em `web/dist/opspilot`, para que o artefato publicado exponha a war room em `/<repo>/opspilot/` com os assets no mesmo caminho.
+
+Se o repositório usar um domínio customizado ou site de usuário, ajuste o build do workflow para a base correspondente.
 
 ## Integração com a API
 
@@ -137,7 +139,7 @@ A origem deve ser informada sem caminho (sem `/pos-ia/opspilot/` e sem barra fin
 ## Troubleshooting
 
 - **O workflow falha dizendo que o Pages não está habilitado**: confira em **Settings → Pages** se a origem é **GitHub Actions**.
-- **A página pública abre em branco ou os assets retornam 404**: verifique se o build do workflow usou `--base="/<repo>/opspilot/"` e se a URL acessada termina em `/opspilot/`. Em domínio customizado, a base deve ser `/opspilot/`.
+- **A página pública abre em branco ou os assets retornam 404**: verifique se o build do workflow usou `--base="/<repo>/opspilot/"` e `--outDir dist/opspilot` e se a URL acessada termina em `/opspilot/`. Em domínio customizado ou site de usuário, ajuste a base para o caminho correspondente.
 - **A war room publicada não consegue chamar a API (erro de CORS)**: inclua a origem publicada (por exemplo, `https://williandias360.github.io`) em `OPSPILOT_CORS_ORIGINS` no backend e reinicie o serviço.
 - **O job de build falha**: execute `npm run typecheck:web`, `npm run test:web` e `npm run build:web` localmente para reproduzir erros de tipo, teste ou build.
-- **O deploy não foi disparado por push**: confirme se a alteração está em `modulo-04-criacao-agentes-autonomos/ops-pilot/web/**` ou no workflow e se o push foi feito na branch `main`; alternativamente, dispare manualmente via `workflow_dispatch`.
+- **O deploy não foi disparado por push**: confirme se o push foi feito na branch `main`; alternativamente, dispare manualmente via `workflow_dispatch`.

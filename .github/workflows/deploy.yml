@@ -3,27 +3,26 @@ name: Deploy web to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "modulo-04-criacao-agentes-autonomos/ops-pilot/web/**"
-      - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 env:
-  PROJECT_DIR: modulo-04-criacao-agentes-autonomos/ops-pilot
+  WEB_DIR: modulo-04-criacao-agentes-autonomos/ops-pilot/web
 
 jobs:
   build:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: ${{ env.PROJECT_DIR }}
+        working-directory: ${{ env.WEB_DIR }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,26 +34,22 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ${{ env.PROJECT_DIR }}/web/package-lock.json
+          cache-dependency-path: ${{ env.WEB_DIR }}/package-lock.json
 
       - name: Install dependencies
-        run: npm --prefix web ci --no-audit --no-fund
+        run: npm ci
 
-      - name: Build frontend for GitHub Pages
-        run: npm --prefix web run build -- --base="/${GITHUB_REPOSITORY#*/}/opspilot/"
+      - name: Build
+        run: npm run build -- --base="/${GITHUB_REPOSITORY#*/}/opspilot/" --outDir dist/opspilot
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: ${{ env.PROJECT_DIR }}/web/dist
+          path: ${{ env.WEB_DIR }}/dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
